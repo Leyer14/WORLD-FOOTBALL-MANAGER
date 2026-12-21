@@ -131,6 +131,12 @@ fun WfmApp() {
         } ?: emptyList())
     }
     var academyMessage by remember { mutableStateOf("") }
+    var cups by remember(selectedClub?.name) {
+        mutableStateOf(selectedClub?.let { club ->
+            TournamentEngine.deserialize(prefs.getString("cups_${club.name.hashCode()}", null))
+                .ifEmpty { TournamentEngine.initialFor(club) }
+        } ?: emptyList())
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Green,
@@ -149,8 +155,11 @@ fun WfmApp() {
                     transferBudgetM = it.budget
                     academy = AcademyEngine.deserialize(prefs.getString("academy_${it.name.hashCode()}", null))
                         .ifEmpty { AcademyEngine.initial(it) }
+                    cups = TournamentEngine.deserialize(prefs.getString("cups_${it.name.hashCode()}", null))
+                        .ifEmpty { TournamentEngine.initialFor(it) }
                     prefs.edit().putString("club_name", it.name)
                         .putString("academy_${it.name.hashCode()}", AcademyEngine.serialize(academy))
+                        .putString("cups_${it.name.hashCode()}", TournamentEngine.serialize(cups))
                         .putString("standings", LeagueEngine.serialize(standings))
                         .putString("squad", TransferEngine.serialize(squad))
                         .putString("transfer_market", TransferEngine.serialize(transferMarket))
@@ -203,12 +212,14 @@ fun WfmApp() {
                                         points = 0
                                         morale = (morale + 5).coerceAtMost(100)
                                         standings = LeagueEngine.initial(clubs.filter { it.league == selectedClub!!.league }.map { it.name })
+                                        cups = TournamentEngine.initialFor(selectedClub!!)
                                     }
                                     prefs.edit().putInt("week", week).putInt("season", season).putInt("wins", wins).putInt("draws", draws)
                                         .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
                                         .putString("last_result", lastResult).putString("formation", formation)
                                         .putString("standings", LeagueEngine.serialize(standings))
-                                        .putString("squad", TransferEngine.serialize(squad)).apply()
+                                        .putString("squad", TransferEngine.serialize(squad))
+                                        .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups)).apply()
                                 })
                             "Состав" -> SquadScreen(squad, onRenew = { player ->
                                 val newWage = (player.wageK * 1.15).toInt().coerceAtLeast(player.wageK + 1)
@@ -220,6 +231,16 @@ fun WfmApp() {
                                     true
                                 } else false
                             })
+                            "Кубки" -> CupScreen(
+                                cups = cups,
+                                season = season,
+                                onPlayRound = { cupId ->
+                                    cups = cups.map { cup ->
+                                        if (cup.id == cupId) TournamentEngine.playRound(cup, season) else cup
+                                    }
+                                    prefs.edit().putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups)).apply()
+                                }
+                            )
                             "Академия" -> AcademyScreen(
                                 players = academy,
                                 firstTeamSize = squad.size,
@@ -290,7 +311,7 @@ fun WfmApp() {
                         }
                     }
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Академия", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
+                        listOf("Клуб", "Состав", "Академия", "Кубки", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
@@ -299,6 +320,7 @@ fun WfmApp() {
                                         "Клуб" -> Icons.Default.Home
                                         "Состав" -> Icons.Default.Groups
                                         "Академия" -> Icons.Default.School
+                                        "Кубки" -> Icons.Default.EmojiEvents
                                         "Трансферы" -> Icons.Default.SwapHoriz
                                         "Таблица" -> Icons.Default.EmojiEvents
                                         "Тактика" -> Icons.Default.Tune
@@ -586,6 +608,53 @@ fun SquadScreen(players: List<CareerPlayer>, onRenew: (CareerPlayer) -> Boolean)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun CupScreen(cups: List<CupState>, season: Int, onPlayRound: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("КУБКИ И МЕЖДУНАРОДНЫЕ ТУРНИРЫ")
+        Text("Сезон $season • Турниры с олимпийской системой", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(cups, key = { it.id }) { cup ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(cup.name, color = Green, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        if (cup.champion.isNotBlank()) {
+                            Text("ПОБЕДИТЕЛЬ: ${cup.champion}", color = Green, fontWeight = FontWeight.Bold)
+                        } else {
+                            val stage = when (cup.teams.size) {
+                                in 9..16 -> "1/8 финала"
+                                in 5..8 -> "1/4 финала"
+                                in 3..4 -> "1/2 финала"
+                                else -> "Финал"
+                            }
+                            Text("$stage • Осталось команд: ${cup.teams.size}", color = Muted, fontSize = 11.sp)
+                            Text("Следующие пары:", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            cup.teams.chunked(2).forEach { pair ->
+                                if (pair.size == 2) Text("${pair[0]} — ${pair[1]}", color = Muted, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = { onPlayRound(cup.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg)
+                            ) { Text("СЫГРАТЬ СЛЕДУЮЩИЙ ЭТАП", fontWeight = FontWeight.Bold) }
+                        }
+                        if (cup.history.isNotEmpty()) {
+                            Divider(Modifier.padding(vertical = 8.dp), color = Color(0xFF2A3933))
+                            Text("ИСТОРИЯ ТУРНИРА", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            cup.history.takeLast(3).reversed().forEach { result ->
+                                Text(result, color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Сетка и результаты — игровая симуляция, а не официальный календарь или результаты реальных соревнований.", color = Muted, fontSize = 10.sp)
     }
 }
 
