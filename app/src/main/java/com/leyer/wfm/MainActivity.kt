@@ -115,6 +115,10 @@ fun WfmApp() {
         mutableStateOf(if (prefs.contains("squad")) TransferEngine.deserialize(prefs.getString("squad", null))
             else selectedClub?.let { TransferEngine.initialSquad(it) } ?: emptyList())
     }
+    var startingEleven by remember(selectedClub?.name) {
+        mutableStateOf(prefs.getString("starting_eleven", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet()
+            .ifEmpty { squad.take(11).map { it.id }.toSet() })
+    }
     var transferMarket by remember(selectedClub?.name) {
         mutableStateOf(if (prefs.contains("transfer_market")) TransferEngine.deserialize(prefs.getString("transfer_market", null))
             else TransferEngine.initialMarket())
@@ -155,6 +159,7 @@ fun WfmApp() {
                 selectedClub == null -> ClubPicker(onSelect = { selectedClub = it
                     standings = LeagueEngine.initial(clubs.filter { c -> c.league == it.league }.map { c -> c.name })
                     squad = TransferEngine.initialSquad(it)
+                    startingEleven = squad.take(11).map { player -> player.id }.toSet()
                     transferMarket = TransferEngine.initialMarket()
                     transferBudgetM = it.budget
                     academy = AcademyEngine.deserialize(prefs.getString("academy_${it.name.hashCode()}", null))
@@ -166,6 +171,7 @@ fun WfmApp() {
                         .putString("cups_${it.name.hashCode()}", TournamentEngine.serialize(cups))
                         .putString("standings", LeagueEngine.serialize(standings))
                         .putString("squad", TransferEngine.serialize(squad))
+                        .putString("starting_eleven", startingEleven.joinToString(";"))
                         .putString("transfer_market", TransferEngine.serialize(transferMarket))
                         .putInt("transfer_budget_m", transferBudgetM).apply() })
                 else -> Column(Modifier.fillMaxSize()) {
@@ -175,11 +181,12 @@ fun WfmApp() {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, lastMatchEvents,
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
-                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season)
+                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven)
                                     lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" }
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
-                                        redCard = report.events.any { it.description.contains("🔴") }
+                                        redCard = report.events.any { it.description.contains("🔴") },
+                                        selectedIds = startingEleven
                                     )
                                     squad = progression.players
                                     standings = LeagueEngine.applyRound(
@@ -238,7 +245,16 @@ fun WfmApp() {
                                         .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
                                         .putString("season_history", seasonHistory.joinToString("||")).apply()
                                 })
-                            "Состав" -> SquadScreen(squad, onRenew = { player ->
+                            "Состав" -> SquadScreen(
+                                players = squad,
+                                selectedIds = startingEleven,
+                                onToggleStarting = { player ->
+                                    startingEleven = if (player.id in startingEleven) startingEleven - player.id
+                                    else if (startingEleven.size < 11 && player.injuryWeeks == 0 && player.suspensionWeeks == 0) startingEleven + player.id
+                                    else startingEleven
+                                    prefs.edit().putString("starting_eleven", startingEleven.joinToString(";")).apply()
+                                },
+                                onRenew = { player ->
                                 val newWage = (player.wageK * 1.15).toInt().coerceAtLeast(player.wageK + 1)
                                 if (wageBillK - player.wageK + newWage <= wageLimitK) {
                                     squad = squad.map { current ->
@@ -304,6 +320,8 @@ fun WfmApp() {
                                 },
                                 onSell = { player ->
                                     squad = squad.filterNot { it.id == player.id }
+                                    startingEleven = startingEleven - player.id
+                                    prefs.edit().putString("starting_eleven", startingEleven.joinToString(";")).apply()
                                     transferBudgetM += (player.valueM * 0.7).toInt().coerceAtLeast(1)
                                     prefs.edit().putString("squad", TransferEngine.serialize(squad))
                                         .putInt("transfer_budget_m", transferBudgetM).apply()
@@ -614,11 +632,17 @@ fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result
 }
 
 @Composable
-fun SquadScreen(players: List<CareerPlayer>, onRenew: (CareerPlayer) -> Boolean) {
+fun SquadScreen(
+    players: List<CareerPlayer>,
+    selectedIds: Set<String>,
+    onToggleStarting: (CareerPlayer) -> Unit,
+    onRenew: (CareerPlayer) -> Boolean
+) {
     var contractMessage by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         SectionTitle("ПЕРВАЯ КОМАНДА")
-        Text("Игровой состав • ${players.size} футболистов", color = Muted, fontSize = 12.sp)
+        Text("Игровой состав • ${players.size} футболистов • Стартовый XI: ${selectedIds.size}/11", color = Muted, fontSize = 12.sp)
+        Text("Нажми «В основу», чтобы выбрать стартовых игроков. Травмированные и дисквалифицированные недоступны.", color = Muted, fontSize = 10.sp)
         Text("Состав генерируется игровым симулятором; это не подтверждённые реальные заявки клубов.", color = Muted, fontSize = 10.sp)
         if (contractMessage.isNotBlank()) Text(contractMessage, color = Green, fontSize = 11.sp)
         Spacer(Modifier.height(12.dp))
@@ -640,6 +664,14 @@ fun SquadScreen(players: List<CareerPlayer>, onRenew: (CareerPlayer) -> Boolean)
                                 },
                                 color = if (player.injuryWeeks > 0 || player.suspensionWeeks > 0) Color(0xFFE57373) else Muted, fontSize = 10.sp
                             )
+                            TextButton(
+                                onClick = { onToggleStarting(player) },
+                                enabled = player.injuryWeeks == 0 && player.suspensionWeeks == 0 &&
+                                    (player.id in selectedIds || selectedIds.size < 11)
+                            ) {
+                                Text(if (player.id in selectedIds) "В ОСНОВЕ" else "НА СКАМЕЙКУ",
+                                    color = if (player.id in selectedIds) Green else Muted, fontSize = 9.sp)
+                            }
                             if (player.contractYears <= 2) {
                                 TextButton(onClick = {
                                     contractMessage = if (onRenew(player)) "${player.name}: контракт продлён на 3 года." else "Недостаточно места в зарплатном бюджете."
