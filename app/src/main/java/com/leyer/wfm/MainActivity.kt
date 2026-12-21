@@ -350,14 +350,24 @@ fun WfmApp() {
                                     val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven, mentality, pressing, tempo, slotAssignments)
                                     playerSeasonStats = PlayerSeasonStats.record(playerSeasonStats, report.playerStats)
                                     lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" } +
-                                        listOf("ОЦЕНКИ ИГРОКОВ") + report.playerStats.map { stat ->
+                                        listOf(
+                                            "СТАТИСТИКА МАТЧА",
+                                            "Угловые: ${report.homeCorners}:${report.awayCorners}",
+                                            "Фолы: ${report.homeFouls}:${report.awayFouls}",
+                                            "Жёлтые карточки: ${report.homeYellowCards}:${report.awayYellowCards}",
+                                            "Красные карточки: ${report.homeRedCards}:${report.awayRedCards}",
+                                            "Сейвы: ${report.homeSaves}:${report.awaySaves}",
+                                            "xG: ${"%.2f".format(java.util.Locale.US, report.homeXg)}:${"%.2f".format(java.util.Locale.US, report.awayXg)}",
+                                            "ОЦЕНКИ ИГРОКОВ"
+                                        ) + report.playerStats.map { stat ->
                                             "${stat.rating} • ${stat.name} (${stat.position}) • Г: ${stat.goals} • П: ${stat.assists} • У: ${stat.shots}"
                                         }
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
                                         redCard = report.events.any { it.description.contains("🔴") },
                                         selectedIds = startingEleven,
-                                        highIntensity = pressing == "Высокий" || tempo == "Высокий"
+                                        highIntensity = pressing == "Высокий" || tempo == "Высокий",
+                                        injuredIds = report.events.filter { it.kind == "injury" }.mapNotNull { it.playerId }.toSet()
                                     )
                                     squad = ClubOperationsEngine.applyTraining(progression.players, operations, week)
                                     standings = LeagueEngine.applyRound(
