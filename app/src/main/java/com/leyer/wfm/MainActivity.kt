@@ -100,16 +100,17 @@ class MainActivity : ComponentActivity() {
 fun WfmApp() {
     val context = LocalContext.current
     var trainer by remember { mutableStateOf(loadTrainer(context)) }
-    var selectedClub by remember { mutableStateOf<Club?>(null) }
+    val prefs = remember { context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE) }
+    var selectedClub by remember { mutableStateOf(clubs.firstOrNull { it.name == prefs.getString("club_name", null) }) }
     var tab by remember { mutableStateOf("Клуб") }
-    var week by remember { mutableIntStateOf(1) }
-    var wins by remember { mutableIntStateOf(0) }
-    var draws by remember { mutableIntStateOf(0) }
-    var losses by remember { mutableIntStateOf(0) }
-    var points by remember { mutableIntStateOf(0) }
-    var lastResult by remember { mutableStateOf("Сезон ещё не начат") }
-    var formation by remember { mutableStateOf("4-3-3") }
-    var morale by remember { mutableIntStateOf(82) }
+    var week by remember { mutableIntStateOf(prefs.getInt("week", 1)) }
+    var wins by remember { mutableIntStateOf(prefs.getInt("wins", 0)) }
+    var draws by remember { mutableIntStateOf(prefs.getInt("draws", 0)) }
+    var losses by remember { mutableIntStateOf(prefs.getInt("losses", 0)) }
+    var points by remember { mutableIntStateOf(prefs.getInt("points", 0)) }
+    var lastResult by remember { mutableStateOf(prefs.getString("last_result", "Сезон ещё не начат") ?: "Сезон ещё не начат") }
+    var formation by remember { mutableStateOf(prefs.getString("formation", "4-3-3") ?: "4-3-3") }
+    var morale by remember { mutableIntStateOf(prefs.getInt("morale", 82)) }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Green,
@@ -121,7 +122,7 @@ fun WfmApp() {
                     saveTrainer(context, created)
                     trainer = created
                 }
-                selectedClub == null -> ClubPicker(onSelect = { selectedClub = it })
+                selectedClub == null -> ClubPicker(onSelect = { selectedClub = it; prefs.edit().putString("club_name", it.name).apply() })
                 else -> Column(Modifier.fillMaxSize()) {
                     Header(selectedClub!!, week, trainer!!)
                     Box(Modifier.weight(1f)) {
@@ -129,13 +130,18 @@ fun WfmApp() {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
-                                    val a = Random.nextInt(0, 4)
-                                    val b = Random.nextInt(0, 4)
-                                    lastResult = "Матч завершён: $a : $b"
+                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week)
+                                    val a = report.homeGoals
+                                    val b = report.awayGoals
+                                    lastResult = selectedClub!!.name + " " + a + ":" + b + " " + report.opponent +
+                                        " • Владение " + report.possession + "% • Удары " + report.shots + ":" + report.opponentShots
                                     if (a > b) { wins++; points += 3; morale = (morale + 2).coerceAtMost(100) }
-                                    else if (a == b) { draws++; points++; }
+                                    else if (a == b) { draws++; points++; morale = (morale + 1).coerceAtMost(100) }
                                     else { losses++; morale = (morale - 3).coerceAtLeast(30) }
                                     week++
+                                    prefs.edit().putInt("week", week).putInt("wins", wins).putInt("draws", draws)
+                                        .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
+                                        .putString("last_result", lastResult).putString("formation", formation).apply()
                                 })
                             "Состав" -> SquadScreen()
                             "Тактика" -> TacticsScreen(formation, { formation = it })
