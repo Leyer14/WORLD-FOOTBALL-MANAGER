@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF0B1110)
 private val Panel = Color(0xFF151F1C)
@@ -108,10 +111,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun WfmApp() {
     val context = LocalContext.current
-    remember(context) {
-        val imported = runCatching { LigaFootDatabase.loadClubs(context) }.getOrDefault(emptyList())
-        if (imported.isNotEmpty()) ClubDatabase.install(imported)
-    }
     var trainer by remember { mutableStateOf(loadTrainer(context)) }
     val prefs = remember { context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE) }
     var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))) }
@@ -177,7 +176,9 @@ fun WfmApp() {
     }
     val wageBillK = squad.sumOf { it.wageK }
     val wageLimitK = 4000
-    var scoutPlayers by remember { mutableStateOf(PlayerDatabase.load(context)) }
+    var scoutPlayers by remember { mutableStateOf(emptyList<ScoutPlayer>()) }
+    var databaseReady by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var watchlist by remember {
         mutableStateOf(prefs.getString("scout_watchlist", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet())
     }
@@ -193,6 +194,40 @@ fun WfmApp() {
             TournamentEngine.deserialize(prefs.getString("cups_${club.name.hashCode()}", null))
                 .ifEmpty { TournamentEngine.initialFor(club) }
         } ?: emptyList())
+    }
+
+    LaunchedEffect(context) {
+        val importedClubs = withContext(Dispatchers.IO) {
+            runCatching { LigaFootDatabase.loadClubs(context) }.getOrDefault(emptyList())
+        }
+        if (importedClubs.isNotEmpty()) {
+            ClubDatabase.install(importedClubs)
+            val restoredClub = resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))
+            if (restoredClub != null) selectedClub = restoredClub
+        }
+        val club = selectedClub
+        if (club != null) {
+            val oldClubId = resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))?.id
+            val savedSquad = prefs.getString("squad_" + club.id, null)
+                ?: if (oldClubId == club.id) prefs.getString("squad", null) else null
+            if (savedSquad.isNullOrBlank() || TransferEngine.deserialize(savedSquad).isEmpty()) {
+                val realSquad = withContext(Dispatchers.IO) { LigaFootDatabase.loadSquad(context, club.id) }
+                squad = TransferEngine.initialSquad(club, realSquad)
+                startingEleven = squad.take(11).map { it.id }.toSet()
+                slotAssignments = FormationEngine.defaultAssignments(squad, formation)
+            }
+            val savedMarket = prefs.getString("transfer_market_" + club.id, null)
+                ?: if (oldClubId == club.id) prefs.getString("transfer_market", null) else null
+            if (savedMarket.isNullOrBlank() || TransferEngine.deserialize(savedMarket).isEmpty()) {
+                val realMarket = withContext(Dispatchers.IO) { LigaFootDatabase.loadMarket(context, club.id) }
+                transferMarket = TransferEngine.initialMarket(realMarket)
+            }
+            if (prefs.getString("standings", null).isNullOrBlank()) {
+                standings = LeagueEngine.initial(clubs.filter { it.league == club.league }.map { it.name })
+            }
+        }
+        scoutPlayers = withContext(Dispatchers.IO) { PlayerDatabase.load(context) }
+        databaseReady = true
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -396,7 +431,11 @@ fun WfmApp() {
                                 }
                                 ,
                                 scoutPlayers = scoutPlayers,
-                                onScoutSearch = { query -> scoutPlayers = PlayerDatabase.search(context, query) },
+                                onScoutSearch = { query ->
+                                    scope.launch {
+                                        scoutPlayers = withContext(Dispatchers.IO) { PlayerDatabase.search(context, query) }
+                                    }
+                                },
                                 watchlist = watchlist,
                                 onWatch = { player ->
                                     watchlist = if (player.id in watchlist) watchlist - player.id else watchlist + player.id
