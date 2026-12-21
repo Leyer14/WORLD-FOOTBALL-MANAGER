@@ -80,7 +80,7 @@ object AcademyEngine {
     }
 
     fun promote(player: AcademyPlayer): CareerPlayer = CareerPlayer(
-        id = player.id,
+        id = "academy_${player.id}",
         name = player.name,
         position = player.position,
         age = player.age,
