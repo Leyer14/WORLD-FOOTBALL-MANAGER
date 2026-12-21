@@ -30,7 +30,12 @@ private val Panel = Color(0xFF151F1C)
 private val Green = Color(0xFF7BE0A2)
 private val Muted = Color(0xFF91A49A)
 
-data class Club(val name: String, val country: String, val league: String, val rating: Int, val budget: Int)
+data class Club(
+    val name: String, val country: String, val league: String, val rating: Int, val budget: Int,
+    val id: String = name, val countryCode: String = "", val divisionId: String = "",
+    val reputation: Int = 50, val logoUrl: String = "", val stadiumName: String = "",
+    val stadiumCapacity: Int = 0, val coach: String = ""
+)
 data class Trainer(
     val firstName: String, val lastName: String, val age: Int, val nationality: String,
     val specialty: String, val style: String, val archetype: String, val reputation: Int = 50
@@ -54,7 +59,7 @@ private fun saveTrainer(context: Context, t: Trainer) {
         .putString("trainer_archetype", t.archetype).putInt("trainer_reputation", t.reputation).apply()
 }
 
-private val clubs = ClubDatabase.clubs
+private val clubs: List<Club> get() = ClubDatabase.clubs
 
 private fun resolveSavedClub(savedName: String?): Club? {
     if (savedName.isNullOrBlank()) return null
@@ -90,9 +95,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun WfmApp() {
     val context = LocalContext.current
+    remember(context) {
+        val imported = runCatching { LigaFootDatabase.loadClubs(context) }.getOrDefault(emptyList())
+        if (imported.isNotEmpty()) ClubDatabase.install(imported)
+    }
     var trainer by remember { mutableStateOf(loadTrainer(context)) }
     val prefs = remember { context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE) }
-    var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_name", null))) }
+    var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))) }
     var tab by remember { mutableStateOf("Клуб") }
     var week by remember { mutableIntStateOf(prefs.getInt("week", 1)) }
     var season by remember { mutableIntStateOf(prefs.getInt("season", 1)) }
@@ -117,9 +126,15 @@ fun WfmApp() {
         })
     }
 
-    var squad by remember(selectedClub?.name) {
-        mutableStateOf(if (prefs.contains("squad")) TransferEngine.deserialize(prefs.getString("squad", null))
-            else selectedClub?.let { TransferEngine.initialSquad(it) } ?: emptyList())
+    var squad by remember(selectedClub?.id) {
+        val club = selectedClub
+        val oldClubId = resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))?.id
+        val saved = club?.let { prefs.getString("squad_" + it.id, null) }
+            ?: if (club != null && oldClubId == club.id) prefs.getString("squad", null) else null
+        val restored = TransferEngine.deserialize(saved)
+        mutableStateOf(restored.ifEmpty {
+            club?.let { LigaFootDatabase.loadSquad(context, it.id).ifEmpty { TransferEngine.initialSquad(it) } } ?: emptyList()
+        })
     }
     var slotAssignments by remember(selectedClub?.name, formation) {
         mutableStateOf(run {
@@ -134,16 +149,22 @@ fun WfmApp() {
         mutableStateOf(prefs.getString("starting_eleven", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet()
             .ifEmpty { squad.take(11).map { it.id }.toSet() })
     }
-    var transferMarket by remember(selectedClub?.name) {
-        mutableStateOf(if (prefs.contains("transfer_market")) TransferEngine.deserialize(prefs.getString("transfer_market", null))
-            else TransferEngine.initialMarket())
+    var transferMarket by remember(selectedClub?.id) {
+        val club = selectedClub
+        val oldClubId = resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))?.id
+        val saved = club?.let { prefs.getString("transfer_market_" + it.id, null) }
+            ?: if (club != null && oldClubId == club.id) prefs.getString("transfer_market", null) else null
+        val restored = TransferEngine.deserialize(saved)
+        mutableStateOf(restored.ifEmpty {
+            club?.let { TransferEngine.initialMarket(LigaFootDatabase.loadMarket(context, it.id)) } ?: TransferEngine.initialMarket()
+        })
     }
-    var transferBudgetM by remember(selectedClub?.name) {
-        mutableIntStateOf(prefs.getInt("transfer_budget_m", selectedClub?.budget ?: 25))
+    var transferBudgetM by remember(selectedClub?.id) {
+        mutableIntStateOf(selectedClub?.let { prefs.getInt("transfer_budget_" + it.id, it.budget) } ?: 25)
     }
     val wageBillK = squad.sumOf { it.wageK }
     val wageLimitK = 4000
-    val scoutPlayers = remember { PlayerDatabase.load(context) }
+    var scoutPlayers by remember { mutableStateOf(PlayerDatabase.load(context)) }
     var watchlist by remember {
         mutableStateOf(prefs.getString("scout_watchlist", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet())
     }
@@ -181,7 +202,10 @@ fun WfmApp() {
                         .ifEmpty { AcademyEngine.initial(it) }
                     cups = TournamentEngine.deserialize(prefs.getString("cups_${it.name.hashCode()}", null))
                         .ifEmpty { TournamentEngine.initialFor(it) }
-                    prefs.edit().putString("club_name", it.name)
+                    prefs.edit().putString("club_name", it.name).putString("club_id", it.id)
+                        .putString("squad_" + it.id, TransferEngine.serialize(squad))
+                        .putString("transfer_market_" + it.id, TransferEngine.serialize(transferMarket))
+                        .putInt("transfer_budget_" + it.id, transferBudgetM)
                         .putString("academy_${it.name.hashCode()}", AcademyEngine.serialize(academy))
                         .putString("cups_${it.name.hashCode()}", TournamentEngine.serialize(cups))
                         .putString("standings", LeagueEngine.serialize(standings))
@@ -282,7 +306,8 @@ fun WfmApp() {
                                     squad = squad.map { current ->
                                         if (current.id == player.id) current.copy(contractYears = 3, wageK = newWage) else current
                                     }
-                                    prefs.edit().putString("squad", TransferEngine.serialize(squad)).apply()
+                                    prefs.edit().putString("squad", TransferEngine.serialize(squad))
+                                        .putString("squad_" + selectedClub!!.id, TransferEngine.serialize(squad)).apply()
                                     true
                                 } else false
                             })
@@ -346,10 +371,13 @@ fun WfmApp() {
                                     prefs.edit().putString("starting_eleven", startingEleven.joinToString(";")).apply()
                                     transferBudgetM += (player.valueM * 0.7).toInt().coerceAtLeast(1)
                                     prefs.edit().putString("squad", TransferEngine.serialize(squad))
-                                        .putInt("transfer_budget_m", transferBudgetM).apply()
+                                        .putString("squad_" + selectedClub!!.id, TransferEngine.serialize(squad))
+                                        .putInt("transfer_budget_m", transferBudgetM)
+                                        .putInt("transfer_budget_" + selectedClub!!.id, transferBudgetM).apply()
                                 }
                                 ,
                                 scoutPlayers = scoutPlayers,
+                                onScoutSearch = { query -> scoutPlayers = PlayerDatabase.search(context, query) },
                                 watchlist = watchlist,
                                 onWatch = { player ->
                                     watchlist = if (player.id in watchlist) watchlist - player.id else watchlist + player.id
@@ -1046,6 +1074,7 @@ fun TransferScreen(
     onBuy: (CareerPlayer) -> Boolean,
     onSell: (CareerPlayer) -> Unit,
     scoutPlayers: List<ScoutPlayer>,
+    onScoutSearch: (String) -> Unit,
     watchlist: Set<String>,
     onWatch: (ScoutPlayer) -> Unit
 ) {
@@ -1074,12 +1103,12 @@ fun TransferScreen(
         if (message.isNotBlank()) {
             Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
         }
-        Text("Рынок — сгенерированные игровые футболисты. Скаутинг — реальные биографические записи без подтверждённого клуба или контракта.", color = Muted, fontSize = 10.sp)
+        Text("Рынок и скаутинг используют базу LigaFoot сезона 2027. Цены, зарплаты и сроки контрактов рассчитываются игровым движком WFM.", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(6.dp))
         if (selected == "Скаутинг" || selected == "Наблюдение") {
             OutlinedTextField(
                 value = scoutQuery,
-                onValueChange = { scoutQuery = it },
+                onValueChange = { scoutQuery = it; onScoutSearch(it) },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Поиск футболиста...") },
                 singleLine = true,
@@ -1101,7 +1130,8 @@ fun TransferScreen(
                             Spacer(Modifier.width(9.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text("${player.country} • ${player.ageIn(2026)} лет • ${player.birthDate}", color = Muted, fontSize = 10.sp)
+                                Text("${player.country} • ${player.ageIn(2027)} лет • ${player.teamName.ifBlank { player.birthDate }}", color = Muted, fontSize = 10.sp)
+                                if (player.rating > 0) Text("Рейтинг ${player.rating}", color = Green, fontSize = 10.sp)
                             }
                             TextButton(onClick = { onWatch(player) }) {
                                 Text(if (player.id in watchlist) "★" else "☆", color = Green, fontSize = 20.sp)
@@ -1110,7 +1140,7 @@ fun TransferScreen(
                     }
                 }
             }
-            Text("Источник: OpenFootball / football.db • CC0 1.0. В источнике нет текущей команды, контрактов или трансферной стоимости.", color = Muted, fontSize = 9.sp)
+            Text("Источник: предоставленная сборка LigaFoot Manager 4.0.0 • база сезона 2027, обновление 16.12.2026. Составы могут требовать проверки.", color = Muted, fontSize = 9.sp)
         } else if (selected == "Рынок") {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(market, key = { it.id }) { player ->
