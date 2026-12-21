@@ -27,7 +27,8 @@ object PlayerProgression {
                 val random = Random(player.id.hashCode().toLong() xor week.toLong() * 65537L)
                 val injuryChance = if (fitness < 60) 8 else 3
                 val injury = isActive && random.nextInt(100) < injuryChance
-                val development = player.age <= 22 && week % if (trainer.specialty == "Развитие молодёжи") 7 == 0 else 10 == 0
+                val developmentInterval = if (trainer.specialty == "Развитие молодёжи") 7 else 10
+                val development = player.age <= 22 && week % developmentInterval == 0
                 val newRating = (player.rating + if (development) 1 else 0).coerceAtMost(95)
                 if (injury) {
                     val weeks = random.nextInt(1, 5)
