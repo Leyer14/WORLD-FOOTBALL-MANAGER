@@ -236,7 +236,13 @@ fun WfmApp() {
             runCatching { FootballDataRepository.loadClubs(context) }.getOrDefault(emptyList())
         }
         if (importedClubs.isNotEmpty()) {
-            ClubDatabase.install(importedClubs)
+            val divisionOverrides = importedClubs.map { club ->
+                val savedLeague = prefs.getString("division_override_league_${club.id}", null)
+                val savedDivision = prefs.getString("division_override_id_${club.id}", null)
+                if (!savedLeague.isNullOrBlank() && !savedDivision.isNullOrBlank())
+                    club.copy(league = savedLeague, divisionId = savedDivision) else club
+            }
+            ClubDatabase.install(divisionOverrides)
             val restoredClub = resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))
             if (restoredClub != null) selectedClub = restoredClub
         }
@@ -502,6 +508,20 @@ fun WfmApp() {
                                             lastResult += " • Контракты завершились: " + expiredContracts.take(3).joinToString(", ") { it.name } +
                                                 if (expiredContracts.size > 3) " и ещё ${expiredContracts.size - 3}" else ""
                                         }
+                                        val movement = PromotionEngine.resolve(selectedClub!!, standings, clubs)
+                                        if (movement != null) {
+                                            ClubDatabase.install(movement.clubs)
+                                            selectedClub = movement.userClub
+                                            movement.changedClubs.forEach { moved ->
+                                                prefs.edit()
+                                                    .putString("division_override_league_${moved.id}", moved.league)
+                                                    .putString("division_override_id_${moved.id}", moved.divisionId)
+                                                    .apply()
+                                            }
+                                            activeLeagues = activeLeagues + movement.userClub.league
+                                            prefs.edit().putString("active_leagues", activeLeagues.joinToString("||")).apply()
+                                            lastResult += " • " + movement.message
+                                        }
                                         season++
                                         week = 1
                                         wins = 0
@@ -534,6 +554,7 @@ fun WfmApp() {
                                         .putString("transfer_market_" + selectedClub!!.id, TransferEngine.serialize(transferMarket))
                                         .putInt("transfer_budget_" + selectedClub!!.id, transferBudgetM)
                                         .putString("club_id", selectedClub!!.id)
+                                        .putString("club_name", selectedClub!!.name)
                                         .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups))
                                         .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
                                         .putString("season_history", seasonHistory.joinToString("||"))
