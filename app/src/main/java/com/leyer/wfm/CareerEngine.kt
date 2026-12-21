@@ -2,7 +2,7 @@ package com.leyer.wfm
 
 import kotlin.random.Random
 
-data class MatchEvent(val minute: Int, val description: String)
+data class MatchEvent(val minute: Int, val description: String, val playerId: String? = null, val kind: String? = null)
 data class MatchPlayerStat(
     val playerId: String,
     val name: String,
@@ -21,7 +21,19 @@ data class MatchReport(
     val shots: Int,
     val opponentShots: Int,
     val events: List<MatchEvent>,
-    val playerStats: List<MatchPlayerStat> = emptyList()
+    val playerStats: List<MatchPlayerStat> = emptyList(),
+    val homeCorners: Int = 0,
+    val awayCorners: Int = 0,
+    val homeFouls: Int = 0,
+    val awayFouls: Int = 0,
+    val homeYellowCards: Int = 0,
+    val awayYellowCards: Int = 0,
+    val homeRedCards: Int = 0,
+    val awayRedCards: Int = 0,
+    val homeSaves: Int = 0,
+    val awaySaves: Int = 0,
+    val homeXg: Double = 0.0,
+    val awayXg: Double = 0.0
 )
 
 object CareerEngine {
@@ -85,6 +97,7 @@ object CareerEngine {
         val awayShots = (7 - diff / 4 + pressingRisk +
             (if (mentality == "Оборонительный") -1 else 0) + random.nextInt(0, 8)).coerceIn(2, 26)
         val events = mutableListOf<MatchEvent>()
+        events += MatchEvent(1, "Свисток к началу матча")
         val starters = available
         val statGoals = mutableMapOf<String, Int>()
         val statAssists = mutableMapOf<String, Int>()
@@ -138,9 +151,43 @@ object CareerEngine {
         }
         if (pressing == "Высокий" && random.nextInt(100) < 20) events += MatchEvent(random.nextInt(12, 78), "⚡ Высокий прессинг вынудил соперника ошибиться")
         if (tempo == "Высокий" && random.nextInt(100) < 18) events += MatchEvent(random.nextInt(20, 82), "💨 Быстрая атака")
-        if (random.nextInt(100) < 24) events += MatchEvent(random.nextInt(15, 86), "🟨 Жёлтая карточка")
-        if (random.nextInt(100) < 7) events += MatchEvent(random.nextInt(20, 84), "🔴 Удаление")
-        events += MatchEvent(90, "Матч завершён • Владение $possession% • Удары $shots:$awayShots")
+
+        val homeCorners = random.nextInt(2, 12)
+        val awayCorners = random.nextInt(1, 10)
+        val homeFouls = random.nextInt(7, 19)
+        val awayFouls = random.nextInt(7, 19)
+        val homeYellowCards = random.nextInt(0, 4)
+        val awayYellowCards = random.nextInt(0, 4)
+        val homeRedCards = if (starters.isNotEmpty() && random.nextInt(100) < 6) 1 else 0
+        val awayRedCards = if (random.nextInt(100) < 4) 1 else 0
+        repeat(homeYellowCards) {
+            val player = starters.randomOrNull()
+            if (player != null) events += MatchEvent(random.nextInt(8, 88), "🟨 Жёлтая карточка: ${player.name}")
+        }
+        repeat(awayYellowCards) { events += MatchEvent(random.nextInt(8, 88), "🟨 Жёлтая карточка у соперника") }
+        if (homeRedCards > 0) {
+            val player = starters.randomOrNull()
+            if (player != null) events += MatchEvent(random.nextInt(20, 84), "🔴 Удаление: ${player.name}", player.id, "red_card")
+        }
+        if (awayRedCards > 0) events += MatchEvent(random.nextInt(20, 84), "🟥 Удаление у соперника")
+        if (starters.isNotEmpty() && random.nextInt(100) < 9) {
+            val injured = starters[random.nextInt(starters.size)]
+            events += MatchEvent(random.nextInt(18, 82), "🚑 Травма: ${injured.name} покинул поле", injured.id, "injury")
+        }
+        val bench = squad.filter { player -> player.id !in starters.map { it.id }.toSet() && player.injuryWeeks == 0 && player.suspensionWeeks == 0 }
+        val substitutions = minOf(random.nextInt(1, 4), bench.size, starters.size)
+        repeat(substitutions) { index ->
+            events += MatchEvent(random.nextInt(55, 88), "🔄 Замена: ${bench[index].name} вместо ${starters[index].name}")
+        }
+        if (random.nextInt(100) < 13) events += MatchEvent(random.nextInt(24, 86), "🚩 Опасный стандарт у ворот ${club.name}")
+        if (random.nextInt(100) < 10) events += MatchEvent(random.nextInt(18, 84), "Положение вне игры у ${opponent}")
+        events += MatchEvent(45, "Перерыв • Тренер может скорректировать план на следующий матч")
+        events += MatchEvent(46, "Начало второго тайма")
+        val homeSaves = (awayShots - awayGoals).coerceAtLeast(0)
+        val awaySaves = (shots - homeGoals).coerceAtLeast(0)
+        val homeXg = (shots * 0.085 + homeGoals * 0.18).coerceAtMost(6.0)
+        val awayXg = (awayShots * 0.085 + awayGoals * 0.18).coerceAtMost(6.0)
+        events += MatchEvent(90, "Матч завершён • Владение $possession% • Удары $shots:$awayShots • xG ${"%.2f".format(java.util.Locale.US, homeXg)}:${"%.2f".format(java.util.Locale.US, awayXg)}")
         val playerStats = starters.map { player ->
             val ratingValue = ((ratings[player.id] ?: 6.0) +
                 (if (player.position == "ВР" && awayGoals == 0) 0.8 else 0.0) +
@@ -151,6 +198,12 @@ object CareerEngine {
                 statGoals[player.id] ?: 0, statAssists[player.id] ?: 0,
                 statShots[player.id] ?: 0, statKeyPasses[player.id] ?: 0)
         }.sortedByDescending { it.rating }
-        return MatchReport(homeGoals, awayGoals, opponent, possession, shots, awayShots, events.sortedBy { it.minute }, playerStats)
+        return MatchReport(
+            homeGoals, awayGoals, opponent, possession, shots, awayShots,
+            events.sortedBy { it.minute }, playerStats,
+            homeCorners, awayCorners, homeFouls, awayFouls,
+            homeYellowCards, awayYellowCards, homeRedCards, awayRedCards,
+            homeSaves, awaySaves, homeXg, awayXg
+        )
     }
 }
