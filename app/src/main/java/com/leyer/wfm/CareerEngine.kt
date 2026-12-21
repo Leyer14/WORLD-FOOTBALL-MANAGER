@@ -66,10 +66,11 @@ object CareerEngine {
             when (tempo) { "Медленный" -> 3; "Высокий" -> -2; else -> 0 }
         val possession = (50 + diff + possessionBase + random.nextInt(-12, 13)).coerceIn(25, 75)
         val pressingRisk = if (pressing == "Высокий") 2 else if (pressing == "Низкий") -1 else 0
-        val shots = (7 + diff / 4 + if (mentality == "Атакующий") 2 else 0 +
-            if (tempo == "Высокий") 2 else 0 + random.nextInt(0, 8)).coerceIn(2, 26)
-        val awayShots = (7 - diff / 4 + pressingRisk + if (mentality == "Оборонительный") -1 else 0 +
-            random.nextInt(0, 8)).coerceIn(2, 26)
+        val shots = (7 + diff / 4 +
+            (if (mentality == "Атакующий") 2 else 0) +
+            (if (tempo == "Высокий") 2 else 0) + random.nextInt(0, 8)).coerceIn(2, 26)
+        val awayShots = (7 - diff / 4 + pressingRisk +
+            (if (mentality == "Оборонительный") -1 else 0) + random.nextInt(0, 8)).coerceIn(2, 26)
         val events = mutableListOf<MatchEvent>()
         val goalMinutes = (1..(homeGoals + awayGoals)).map { random.nextInt(4, 89) }.sorted()
         var homeScored = 0
