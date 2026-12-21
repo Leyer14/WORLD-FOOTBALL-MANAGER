@@ -19,7 +19,8 @@ object CareerEngine {
     fun play(
         club: Club, formation: String, trainer: Trainer, morale: Int, week: Int,
         squad: List<CareerPlayer> = emptyList(), season: Int = 1, startingIds: Set<String> = emptySet(),
-        mentality: String = "Сбалансированная", pressing: String = "Средний", tempo: String = "Стандартный"
+        mentality: String = "Сбалансированная", pressing: String = "Средний", tempo: String = "Стандартный",
+        positionAssignments: Map<String, String> = emptyMap()
     ): MatchReport {
         val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L xor season.toLong() * 104729L
         val random = Random(seed)
@@ -58,7 +59,8 @@ object CareerEngine {
         val averageFitness = available.takeIf { it.isNotEmpty() }?.map { it.fitness }?.average()?.toInt() ?: 85
         val squadBonus = ((averageRating - club.rating) / 4) + ((averageFitness - 80) / 10) -
             ((11 - available.size).coerceAtLeast(0) * 2)
-        val strengthWithSquad = (strength + squadBonus).coerceIn(45, 100)
+        val positionBonus = if (positionAssignments.isEmpty()) 0 else FormationEngine.positionalFit(squad, positionAssignments, formation)
+        val strengthWithSquad = (strength + squadBonus + positionBonus).coerceIn(45, 100)
         val diff = strengthWithSquad - opponentStrength
         val homeGoals = (random.nextInt(0, 3) + if (diff > 8) 1 else 0).coerceAtMost(5)
         val awayGoals = (random.nextInt(0, 3) + if (diff < -8) 1 else 0).coerceAtMost(5)
