@@ -64,23 +64,27 @@ private val clubs: List<Club> get() = ClubDatabase.clubs
 private fun resolveSavedClub(savedName: String?): Club? {
     if (savedName.isNullOrBlank()) return null
     val aliases = mapOf(
-        "Manchester City" to "Manchester City FC",
-        "Liverpool" to "Liverpool FC",
-        "Arsenal" to "Arsenal FC",
-        "Real Madrid" to "Real Madrid CF",
-        "Barcelona" to "FC Barcelona",
-        "Atlético Madrid" to "Club Atlético de Madrid",
-        "Inter" to "FC Internazionale Milano",
-        "Juventus" to "Juventus FC",
-        "Bayern München" to "FC Bayern München",
-        "Paris Saint-Germain" to "Paris Saint-Germain FC",
-        "Ajax" to "AFC Ajax",
-        "Inter Miami" to "Inter Miami CF",
-        "Шахтёр" to "Шахтёр Донецк",
-        "Динамо Киев" to "Динамо Киев"
+        "Manchester City" to "manchester-city", "Manchester City FC" to "manchester-city",
+        "Liverpool" to "liverpool", "Liverpool FC" to "liverpool",
+        "Arsenal" to "arsenal", "Arsenal FC" to "arsenal",
+        "Real Madrid" to "real-madrid", "Real Madrid CF" to "real-madrid",
+        "Barcelona" to "barcelona", "FC Barcelona" to "barcelona",
+        "Atlético Madrid" to "atletico-de-madrid", "Club Atlético de Madrid" to "atletico-de-madrid",
+        "Inter" to "inter-it", "FC Internazionale Milano" to "inter-it",
+        "Juventus" to "juventus", "Juventus FC" to "juventus",
+        "Bayern München" to "bayern-ale", "FC Bayern München" to "bayern-ale", "Bayern Munich" to "bayern-ale",
+        "Paris Saint-Germain" to "paris-saint-germain", "Paris Saint-Germain FC" to "paris-saint-germain", "PSG" to "paris-saint-germain",
+        "Ajax" to "ajax", "AFC Ajax" to "ajax",
+        "Inter Miami" to "inter-miami", "Inter Miami CF" to "inter-miami",
+        "LA Galaxy" to "los-angeles-galaxy",
+        "Zenit" to "zenit-st-petersburg", "Краснодар" to "krasnodar",
+        "Шахтёр" to "shakhtar-donetsk", "Шахтёр Донецк" to "shakhtar-donetsk",
+        "Динамо Киев" to "dinamokiev-ucr", "Dynamo Kyiv" to "dinamokiev-ucr"
     )
-    val canonical = aliases[savedName] ?: savedName
-    return clubs.firstOrNull { it.name == canonical }
+    val target = aliases[savedName] ?: savedName
+    return clubs.firstOrNull { it.id.equals(target, ignoreCase = true) }
+        ?: clubs.firstOrNull { it.name.equals(savedName, ignoreCase = true) }
+        ?: clubs.firstOrNull { it.name.equals(target, ignoreCase = true) }
 }
 
 
@@ -194,9 +198,9 @@ fun WfmApp() {
                 }
                 selectedClub == null -> ClubPicker(onSelect = { selectedClub = it
                     standings = LeagueEngine.initial(clubs.filter { c -> c.league == it.league }.map { c -> c.name })
-                    squad = TransferEngine.initialSquad(it)
+                    squad = TransferEngine.initialSquad(it, LigaFootDatabase.loadSquad(context, it.id))
                     startingEleven = squad.take(11).map { player -> player.id }.toSet()
-                    transferMarket = TransferEngine.initialMarket()
+                    transferMarket = TransferEngine.initialMarket(LigaFootDatabase.loadMarket(context, it.id))
                     transferBudgetM = it.budget
                     academy = AcademyEngine.deserialize(prefs.getString("academy_${it.name.hashCode()}", null))
                         .ifEmpty { AcademyEngine.initial(it) }
@@ -210,9 +214,12 @@ fun WfmApp() {
                         .putString("cups_${it.name.hashCode()}", TournamentEngine.serialize(cups))
                         .putString("standings", LeagueEngine.serialize(standings))
                         .putString("squad", TransferEngine.serialize(squad))
+                        .putString("squad_" + it.id, TransferEngine.serialize(squad))
                         .putString("starting_eleven", startingEleven.joinToString(";"))
                         .putString("transfer_market", TransferEngine.serialize(transferMarket))
-                        .putInt("transfer_budget_m", transferBudgetM).apply() })
+                        .putString("transfer_market_" + it.id, TransferEngine.serialize(transferMarket))
+                        .putInt("transfer_budget_m", transferBudgetM)
+                        .putInt("transfer_budget_" + it.id, transferBudgetM).apply() })
                 else -> Column(Modifier.fillMaxSize()) {
                     Header(selectedClub!!, week, trainer!!)
                     Box(Modifier.weight(1f)) {
@@ -360,8 +367,11 @@ fun WfmApp() {
                                         transferMarket = transferMarket.filterNot { it.id == player.id }
                                         transferBudgetM -= player.valueM
                                         prefs.edit().putString("squad", TransferEngine.serialize(squad))
+                                            .putString("squad_" + selectedClub!!.id, TransferEngine.serialize(squad))
                                             .putString("transfer_market", TransferEngine.serialize(transferMarket))
-                                            .putInt("transfer_budget_m", transferBudgetM).apply()
+                                            .putString("transfer_market_" + selectedClub!!.id, TransferEngine.serialize(transferMarket))
+                                            .putInt("transfer_budget_m", transferBudgetM)
+                                            .putInt("transfer_budget_" + selectedClub!!.id, transferBudgetM).apply()
                                     }
                                     canSign
                                 },
@@ -611,7 +621,7 @@ fun ClubPicker(onSelect: (Club) -> Unit) {
         Spacer(Modifier.height(12.dp))
         Text("ВЫБЕРИ СВОЙ КЛУБ", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(clubs.filter { it.name.contains(query, true) || it.country.contains(query, true) || it.league.contains(query, true) }) { club ->
+            items(clubs.filter { it.name.contains(query, true) || it.country.contains(query, true) || it.league.contains(query, true) }, key = { it.id }) { club ->
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().clickable { onSelect(club) }) {
                     Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1153,7 +1163,7 @@ fun TransferScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Text("${player.age} лет • рейтинг ${player.rating}", color = Muted, fontSize = 10.sp)
+                                    Text("${player.sourceClubName.ifBlank { "Свободный агент" }} • ${player.age} лет • рейтинг ${player.rating}", color = Muted, fontSize = 10.sp)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text("€${player.valueM}м", color = Green, fontWeight = FontWeight.Bold)
