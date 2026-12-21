@@ -240,30 +240,35 @@ fun WfmApp() {
                     saveTrainer(context, created)
                     trainer = created
                 }
-                selectedClub == null -> ClubPicker(onSelect = { selectedClub = it
-                    standings = LeagueEngine.initial(clubs.filter { c -> c.league == it.league }.map { c -> c.name })
-                    squad = TransferEngine.initialSquad(it, FootballDataRepository.loadSquad(context, it.id))
-                    startingEleven = squad.take(11).map { player -> player.id }.toSet()
-                    transferMarket = TransferEngine.initialMarket(FootballDataRepository.loadMarket(context, it.id))
-                    transferBudgetM = it.budget
-                    academy = AcademyEngine.deserialize(prefs.getString("academy_${it.name.hashCode()}", null))
-                        .ifEmpty { AcademyEngine.initial(it) }
-                    cups = TournamentEngine.deserialize(prefs.getString("cups_${it.name.hashCode()}", null))
-                        .ifEmpty { TournamentEngine.initialFor(it) }
-                    prefs.edit().putString("club_name", it.name).putString("club_id", it.id)
-                        .putString("squad_" + it.id, TransferEngine.serialize(squad))
-                        .putString("transfer_market_" + it.id, TransferEngine.serialize(transferMarket))
-                        .putInt("transfer_budget_" + it.id, transferBudgetM)
-                        .putString("academy_${it.name.hashCode()}", AcademyEngine.serialize(academy))
-                        .putString("cups_${it.name.hashCode()}", TournamentEngine.serialize(cups))
-                        .putString("standings", LeagueEngine.serialize(standings))
-                        .putString("squad", TransferEngine.serialize(squad))
-                        .putString("squad_" + it.id, TransferEngine.serialize(squad))
-                        .putString("starting_eleven", startingEleven.joinToString(";"))
-                        .putString("transfer_market", TransferEngine.serialize(transferMarket))
-                        .putString("transfer_market_" + it.id, TransferEngine.serialize(transferMarket))
-                        .putInt("transfer_budget_m", transferBudgetM)
-                        .putInt("transfer_budget_" + it.id, transferBudgetM).apply() })
+                selectedClub == null -> ClubPicker(onSelect = { chosenClub ->
+                    selectedClub = chosenClub
+                    standings = LeagueEngine.initial(clubs.filter { c -> c.league == chosenClub.league }.map { c -> c.name })
+                    transferBudgetM = chosenClub.budget
+                    academy = AcademyEngine.deserialize(prefs.getString("academy_${chosenClub.name.hashCode()}", null))
+                        .ifEmpty { AcademyEngine.initial(chosenClub) }
+                    cups = TournamentEngine.deserialize(prefs.getString("cups_${chosenClub.name.hashCode()}", null))
+                        .ifEmpty { TournamentEngine.initialFor(chosenClub) }
+                    scope.launch {
+                        val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, chosenClub.id) }
+                        val realMarket = withContext(Dispatchers.IO) { FootballDataRepository.loadMarket(context, chosenClub.id) }
+                        if (selectedClub?.id != chosenClub.id) return@launch
+                        squad = TransferEngine.initialSquad(chosenClub, realSquad)
+                        startingEleven = squad.take(11).map { player -> player.id }.toSet()
+                        slotAssignments = FormationEngine.defaultAssignments(squad, formation)
+                        transferMarket = TransferEngine.initialMarket(realMarket)
+                        prefs.edit().putString("club_name", chosenClub.name).putString("club_id", chosenClub.id)
+                            .putString("squad", TransferEngine.serialize(squad))
+                            .putString("squad_" + chosenClub.id, TransferEngine.serialize(squad))
+                            .putString("starting_eleven", startingEleven.joinToString(";"))
+                            .putString("transfer_market", TransferEngine.serialize(transferMarket))
+                            .putString("transfer_market_" + chosenClub.id, TransferEngine.serialize(transferMarket))
+                            .putInt("transfer_budget_m", transferBudgetM)
+                            .putInt("transfer_budget_" + chosenClub.id, transferBudgetM)
+                            .putString("academy_${chosenClub.name.hashCode()}", AcademyEngine.serialize(academy))
+                            .putString("cups_${chosenClub.name.hashCode()}", TournamentEngine.serialize(cups))
+                            .putString("standings", LeagueEngine.serialize(standings)).apply()
+                    }
+                })
                 else -> Column(Modifier.fillMaxSize()) {
                     Header(selectedClub!!, week, trainer!!)
                     Box(Modifier.weight(1f)) {
