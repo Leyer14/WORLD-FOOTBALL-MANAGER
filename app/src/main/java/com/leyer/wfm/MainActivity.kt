@@ -94,6 +94,9 @@ fun WfmApp() {
     var tab by remember { mutableStateOf("Клуб") }
     var week by remember { mutableIntStateOf(prefs.getInt("week", 1)) }
     var season by remember { mutableIntStateOf(prefs.getInt("season", 1)) }
+    var seasonHistory by remember {
+        mutableStateOf(prefs.getString("season_history", "").orEmpty().split("||").filter { it.isNotBlank() })
+    }
     var wins by remember { mutableIntStateOf(prefs.getInt("wins", 0)) }
     var draws by remember { mutableIntStateOf(prefs.getInt("draws", 0)) }
     var losses by remember { mutableIntStateOf(prefs.getInt("losses", 0)) }
@@ -198,6 +201,9 @@ fun WfmApp() {
                                         val completedSeason = season
                                         val seasonPoints = points
                                         val seasonRecord = "$wins В • $draws Н • $losses П"
+                                        val historyEntry = "Сезон $completedSeason • ${selectedClub!!.name} • $seasonPoints очков • $seasonRecord"
+                                        seasonHistory = (seasonHistory + historyEntry).takeLast(30)
+                                        academy = academy + AcademyEngine.intake(selectedClub!!, completedSeason, academy)
                                         val seasonEnd = PlayerProgression.endSeason(squad)
                                         squad = seasonEnd.players
                                         lastResult = "Сезон $completedSeason завершён • $seasonPoints очков • $seasonRecord"
@@ -219,7 +225,9 @@ fun WfmApp() {
                                         .putString("last_result", lastResult).putString("formation", formation)
                                         .putString("standings", LeagueEngine.serialize(standings))
                                         .putString("squad", TransferEngine.serialize(squad))
-                                        .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups)).apply()
+                                        .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups))
+                                        .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
+                                        .putString("season_history", seasonHistory.joinToString("||")).apply()
                                 })
                             "Состав" -> SquadScreen(squad, onRenew = { player ->
                                 val newWage = (player.wageK * 1.15).toInt().coerceAtLeast(player.wageK + 1)
@@ -231,6 +239,7 @@ fun WfmApp() {
                                     true
                                 } else false
                             })
+                            "История" -> HistoryScreen(seasonHistory, season, selectedClub!!.name)
                             "Кубки" -> CupScreen(
                                 cups = cups,
                                 season = season,
@@ -311,7 +320,7 @@ fun WfmApp() {
                         }
                     }
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Академия", "Кубки", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
+                        listOf("Клуб", "Состав", "Академия", "Кубки", "История", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
@@ -321,6 +330,7 @@ fun WfmApp() {
                                         "Состав" -> Icons.Default.Groups
                                         "Академия" -> Icons.Default.School
                                         "Кубки" -> Icons.Default.EmojiEvents
+                                        "История" -> Icons.Default.History
                                         "Трансферы" -> Icons.Default.SwapHoriz
                                         "Таблица" -> Icons.Default.EmojiEvents
                                         "Тактика" -> Icons.Default.Tune
@@ -608,6 +618,34 @@ fun SquadScreen(players: List<CareerPlayer>, onRenew: (CareerPlayer) -> Boolean)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun HistoryScreen(history: List<String>, currentSeason: Int, clubName: String) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("ИСТОРИЯ КАРЬЕРЫ")
+        Text("$clubName • Текущий сезон $currentSeason", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        if (history.isEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                Text("Первый сезон ещё продолжается. Итоги и достижения будут появляться здесь после завершения каждого чемпионата.",
+                    color = Muted, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(history.asReversed()) { entry ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.EmojiEvents, null, tint = Green)
+                            Spacer(Modifier.width(10.dp))
+                            Text(entry, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Text("Сохраняются последние 30 завершённых сезонов этой карьеры.", color = Muted, fontSize = 10.sp)
     }
 }
 
