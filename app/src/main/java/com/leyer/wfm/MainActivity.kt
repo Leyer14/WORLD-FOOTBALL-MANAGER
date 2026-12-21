@@ -568,7 +568,7 @@ fun WfmApp() {
                                     val canSign = transferBudgetM >= player.valueM && squad.size < 30 &&
                                         wageBillK + player.wageK <= wageLimitK
                                     if (canSign) {
-                                        squad = squad + player.copy(contractYears = 4)
+                                        squad = squad + player
                                         transferMarket = transferMarket.filterNot { it.id == player.id }
                                         transferBudgetM -= player.valueM
                                         prefs.edit().putString("squad", TransferEngine.serialize(squad))
@@ -1091,15 +1091,21 @@ private fun MiniInfo(label: String, value: String) {
 
 @Composable
 fun SectionTitle(title: String) {
-    Text(title, color = Green, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).height(17.dp).background(Green, RoundedCornerShape(3.dp)))
+        Spacer(Modifier.width(9.dp))
+        Text(title, color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.1.sp)
+    }
 }
 
 @Composable
 fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.padding(14.dp)) {
-            Text(value, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Green)
-            Text(label, color = Muted, fontSize = 11.sp)
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF17221E)),
+        shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293B31))) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp)) {
+            Text(value, fontSize = 21.sp, fontWeight = FontWeight.Black, color = Green, maxLines = 1)
+            Spacer(Modifier.height(3.dp))
+            Text(label.uppercase(), color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
         }
     }
 }
@@ -1531,133 +1537,226 @@ fun LeagueScreen(club: Club, standings: List<StandingRow>, week: Int) {
 
 @Composable
 fun TransferScreen(
-    squad: List<CareerPlayer>,
-    market: List<CareerPlayer>,
-    budgetM: Int,
-    wageBillK: Int,
-    wageLimitK: Int,
-    onBuy: (CareerPlayer) -> Boolean,
-    onSell: (CareerPlayer) -> Unit,
-    scoutPlayers: List<ScoutPlayer>,
-    onScoutSearch: (String) -> Unit,
-    watchlist: Set<String>,
-    onWatch: (ScoutPlayer) -> Unit
+    squad: List<CareerPlayer>, market: List<CareerPlayer>, budgetM: Int, wageBillK: Int, wageLimitK: Int,
+    onBuy: (CareerPlayer) -> Boolean, onSell: (CareerPlayer) -> Unit,
+    scoutPlayers: List<ScoutPlayer>, onScoutSearch: (String) -> Unit,
+    watchlist: Set<String>, onWatch: (ScoutPlayer) -> Unit
 ) {
     var selected by remember { mutableStateOf("Рынок") }
     var message by remember { mutableStateOf("") }
     var scoutQuery by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        SectionTitle("ТРАНСФЕРНЫЙ ЦЕНТР")
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            StatCard("Бюджет", "€${budgetM}м", Modifier.weight(1f))
-            StatCard("Состав", squad.size.toString(), Modifier.weight(1f))
-            StatCard("Зарплаты", "€${wageBillK}к", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected == "Рынок", { selected = "Рынок" }, label = { Text("Рынок (${market.size})") })
-                FilterChip(selected == "Состав", { selected = "Состав" }, label = { Text("Продажа (${squad.size})") })
+    var negotiatingPlayer by remember { mutableStateOf<CareerPlayer?>(null) }
+    var offerFee by remember(negotiatingPlayer?.id) { mutableIntStateOf(negotiatingPlayer?.valueM ?: 0) }
+    var offerWage by remember(negotiatingPlayer?.id) { mutableIntStateOf(negotiatingPlayer?.wageK ?: 0) }
+    var contractYears by remember(negotiatingPlayer?.id) { mutableIntStateOf(4) }
+
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("WFM  /  TRANSFER HUB", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                Text("Трансферный центр", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                Text("Собирай состав. Веди переговоры. Строй команду.", color = Muted, fontSize = 11.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected == "Скаутинг", { selected = "Скаутинг" }, label = { Text("Скаутинг") })
-                FilterChip(selected == "Наблюдение", { selected = "Наблюдение" }, label = { Text("Наблюдение (${watchlist.size})") })
+            Box(Modifier.size(42.dp).background(Color(0xFF20392B), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.SwapHoriz, null, tint = Green, modifier = Modifier.size(24.dp))
+            }
+        }
+        Spacer(Modifier.height(13.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)),
+            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("ТРАНСФЕРНЫЙ ФОНД", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("€$budgetM млн", color = Green, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("ИГРОКИ", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("${squad.size}/30", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("ЗАРПЛАТЫ", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("€${wageBillK}к", color = if (wageBillK > wageLimitK) Color(0xFFFF8B80) else Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("Рынок", "Состав").forEach { tab ->
+                    FilterChip(selected == tab, { selected = tab }, label = { Text(if (tab == "Рынок") "Рынок • ${market.size}" else "Мой состав • ${squad.size}") })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("Скаутинг", "Наблюдение").forEach { tab ->
+                    FilterChip(selected == tab, { selected = tab }, label = { Text(if (tab == "Наблюдение") "Список • ${watchlist.size}" else tab) })
+                }
             }
         }
         if (message.isNotBlank()) {
-            Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
-        }
-        Text("Рынок и скаутинг используют расширенную базу клубов и футболистов сезона 2027. Цены, зарплаты и сроки контрактов рассчитываются игровым движком WFM.", color = Muted, fontSize = 10.sp)
-        Spacer(Modifier.height(6.dp))
-        if (selected == "Скаутинг" || selected == "Наблюдение") {
-            OutlinedTextField(
-                value = scoutQuery,
-                onValueChange = { scoutQuery = it; onScoutSearch(it) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Поиск футболиста...") },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green)
-            )
-            val source = if (selected == "Наблюдение") scoutPlayers.filter { it.id in watchlist } else scoutPlayers
-            val filtered = source.filter {
-                scoutQuery.isBlank() || it.name.contains(scoutQuery, true) ||
-                    it.country.contains(scoutQuery, true) || it.position.contains(scoutQuery, true)
-            }.take(700)
-            Text("Найдено: ${filtered.size} • База: ${scoutPlayers.size} записей", color = Muted, fontSize = 10.sp)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(filtered, key = { it.id }) { player ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(10.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(34.dp).background(Color(0xFF263B31), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                Text(player.position, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(Modifier.width(9.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text("${player.country} • ${player.ageIn(2027)} лет • ${player.teamName.ifBlank { player.birthDate }}", color = Muted, fontSize = 10.sp)
-                                if (player.rating > 0) Text("Рейтинг ${player.rating}", color = Green, fontSize = 10.sp)
-                            }
-                            TextButton(onClick = { onWatch(player) }) {
-                                Text(if (player.id in watchlist) "★" else "☆", color = Green, fontSize = 20.sp)
-                            }
-                        }
-                    }
-                }
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20392B)), shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text(message, color = Color(0xFFD8F6C1), fontSize = 11.sp, modifier = Modifier.padding(10.dp))
             }
-            Text("База сезона 2027 • составы и данные могут требовать проверки.", color = Muted, fontSize = 9.sp)
-        } else if (selected == "Рынок") {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(market, key = { it.id }) { player ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(36.dp).background(Color(0xFF263B31), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                                    Text(player.position, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        when (selected) {
+            "Скаутинг", "Наблюдение" -> {
+                OutlinedTextField(
+                    value = scoutQuery, onValueChange = { scoutQuery = it; onScoutSearch(it) },
+                    modifier = Modifier.fillMaxWidth(), placeholder = { Text("Имя, страна или позиция") },
+                    leadingIcon = { Icon(Icons.Default.Search, null, tint = Muted) }, singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, unfocusedBorderColor = Color(0xFF34433B),
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Green)
+                )
+                val source = if (selected == "Наблюдение") scoutPlayers.filter { it.id in watchlist } else scoutPlayers
+                val filtered = source.filter { scoutQuery.isBlank() || it.name.contains(scoutQuery, true) ||
+                    it.country.contains(scoutQuery, true) || it.position.contains(scoutQuery, true) }.take(700)
+                Text("Найдено: ${filtered.size} • База: ${scoutPlayers.size}", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 5.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(filtered, key = { it.id }) { player ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(38.dp).background(Color(0xFF263B31), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                                    Text(player.position, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black)
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Text("${player.sourceClubName.ifBlank { "Свободный агент" }} • ${player.age} лет • рейтинг ${player.rating}", color = Muted, fontSize = 10.sp)
+                                    Text(player.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("${player.country} • ${player.ageIn(2027)} лет • ${player.teamName.ifBlank { player.birthDate }}", color = Muted, fontSize = 9.sp)
+                                    if (player.rating > 0) Text("Оценка WFM: ${player.rating}", color = Green, fontSize = 10.sp)
                                 }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("€${player.valueM}м", color = Green, fontWeight = FontWeight.Bold)
-                                    Text("€${player.wageK}к/нед.", color = Muted, fontSize = 10.sp)
-                                }
+                                TextButton(onClick = { onWatch(player) }) { Text(if (player.id in watchlist) "★" else "☆", color = Green, fontSize = 20.sp) }
                             }
-                            Spacer(Modifier.height(8.dp))
-                            val allowed = budgetM >= player.valueM && squad.size < 30 && wageBillK + player.wageK <= wageLimitK
-                            Button(
-                                onClick = {
-                                    if (onBuy(player)) message = "${player.name} подписан на 4 года."
-                                    else message = "Не хватает бюджета или места в зарплатном лимите."
-                                },
-                                enabled = allowed,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg, disabledContainerColor = Color(0xFF34413B))
-                            ) { Text("ПОДПИСАТЬ • €${player.valueM} МЛН") }
                         }
                     }
                 }
             }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(squad, key = { it.id }) { player ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text("${player.position} • ${player.age} лет • Рейтинг ${player.rating}", color = Muted, fontSize = 10.sp)
-                                Text("Контракт: ${player.contractYears} г. • €${player.wageK}к/нед.", color = Muted, fontSize = 10.sp)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("€${(player.valueM * 0.7).toInt()}м", color = Green, fontWeight = FontWeight.Bold)
-                                TextButton(onClick = {
-                                    onSell(player)
-                                    message = "${player.name} продан."
-                                }) { Text("ПРОДАТЬ", color = Green) }
+            "Рынок" -> {
+                Text("ДОСТУПНЫЕ ФУТБОЛИСТЫ", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(market, key = { it.id }) { player ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp),
+                            modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(42.dp).background(Color(0xFF263B31), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                        Text(player.position, color = Green, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(player.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(player.sourceClubName.ifBlank { "Свободный агент" }, color = Muted, fontSize = 10.sp)
+                                        Text("${player.age} лет  •  Рейтинг ${player.rating}", color = Muted, fontSize = 9.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text("€${player.valueM}м", color = Green, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                                        Text("€${player.wageK}к/нед.", color = Muted, fontSize = 9.sp)
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                val allowed = squad.size < 30 && wageBillK < wageLimitK && budgetM > 0
+                                Button(onClick = {
+                                    negotiatingPlayer = player
+                                    offerFee = player.valueM
+                                    offerWage = player.wageK
+                                    contractYears = 4
+                                }, enabled = allowed, modifier = Modifier.fillMaxWidth().height(43.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg, disabledContainerColor = Color(0xFF34413B))) {
+                                    Icon(Icons.Default.SwapHoriz, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("НАЧАТЬ ПЕРЕГОВОРЫ", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                }
                             }
                         }
+                    }
+                }
+            }
+            else -> {
+                Text("ФУТБОЛИСТЫ ПЕРВОЙ КОМАНДЫ", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(squad, key = { it.id }) { player ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(38.dp).background(Color(0xFF263B31), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                                    Text(player.position, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                }
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(player.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("${player.position} • ${player.age} лет • Рейтинг ${player.rating}", color = Muted, fontSize = 9.sp)
+                                    Text("Контракт: ${player.contractYears} г. • €${player.wageK}к/нед.", color = Muted, fontSize = 9.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("€${(player.valueM * 0.7).toInt()}м", color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    TextButton(onClick = { onSell(player); message = "${player.name} продан за €${(player.valueM * 0.7).toInt()} млн." }) {
+                                        Text("ПРОДАТЬ", color = Color(0xFFFFA59C), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    negotiatingPlayer?.let { player ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { negotiatingPlayer = null }) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17231E)),
+                shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("ПЕРЕГОВОРЫ", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text(player.name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                    Text("${player.sourceClubName.ifBlank { "Свободный агент" }} • ${player.position} • ${player.age} лет", color = Muted, fontSize = 10.sp)
+                    Divider(color = Color(0xFF34443B))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Трансферная сумма", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("€$offerFee млн", color = Green, fontWeight = FontWeight.Black)
+                    }
+                    Slider(value = offerFee.toFloat(), onValueChange = { offerFee = it.toInt() },
+                        valueRange = 0f..(player.valueM * 1.5f).coerceAtLeast(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Зарплата в неделю", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("€$offerWage тыс.", color = Green, fontWeight = FontWeight.Black)
+                    }
+                    Slider(value = offerWage.toFloat(), onValueChange = { offerWage = it.toInt() },
+                        valueRange = 1f..(player.wageK * 1.5f).coerceAtLeast(2f))
+                    Text("Срок контракта", color = Color.White, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (2..5).forEach { years ->
+                            FilterChip(selected = contractYears == years, onClick = { contractYears = years }, label = { Text("$years года") })
+                        }
+                    }
+                    Text("Бюджет после сделки: €${budgetM - offerFee} млн", color = if (offerFee <= budgetM) Muted else Color(0xFFFF8B80), fontSize = 10.sp)
+                    Button(onClick = {
+                        val result = TransferEngine.negotiate(player, offerFee, offerWage, contractYears)
+                        when (result.status) {
+                            "ACCEPTED" -> {
+                                val signed = onBuy(player.copy(valueM = offerFee, wageK = offerWage, contractYears = contractYears))
+                                if (signed) {
+                                    message = "${player.name} согласился! Контракт подписан на $contractYears года."
+                                    negotiatingPlayer = null
+                                } else message = "Клуб не может завершить сделку: проверь бюджет, лимит зарплат и размер состава."
+                            }
+                            "COUNTER" -> {
+                                offerFee = result.counterFeeM
+                                offerWage = result.counterWageK
+                                message = result.message
+                            }
+                            else -> {
+                                message = result.message
+                                negotiatingPlayer = null
+                            }
+                        }
+                    }, enabled = offerFee <= budgetM && squad.size < 30 && wageBillK + offerWage <= wageLimitK,
+                        modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg)) {
+                        Text("ОТПРАВИТЬ ПРЕДЛОЖЕНИЕ", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { negotiatingPlayer = null }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Отказаться от переговоров", color = Muted)
                     }
                 }
             }
