@@ -16,7 +16,7 @@ data class MatchReport(
 object CareerEngine {
 
 
-    fun play(club: Club, formation: String, trainer: Trainer, morale: Int, week: Int): MatchReport {
+    fun play(club: Club, formation: String, trainer: Trainer, morale: Int, week: Int, squad: List<CareerPlayer> = emptyList()): MatchReport {
         val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L
         val random = Random(seed)
         val opponent = LeagueEngine.opponentFor(club, week)
@@ -35,7 +35,13 @@ object CareerEngine {
             else -> 0
         }
         val strength = (club.rating + tacticalBonus + coachBonus + (morale - 70) / 10).coerceIn(50, 100)
-        val diff = strength - opponentStrength
+        val available = squad.filter { it.injuryWeeks == 0 }.take(11)
+        val averageRating = available.takeIf { it.isNotEmpty() }?.map { it.rating }?.average()?.toInt() ?: club.rating
+        val averageFitness = available.takeIf { it.isNotEmpty() }?.map { it.fitness }?.average()?.toInt() ?: 85
+        val squadBonus = ((averageRating - club.rating) / 4) + ((averageFitness - 80) / 10) -
+            ((11 - available.size).coerceAtLeast(0) * 2)
+        val strengthWithSquad = (strength + squadBonus).coerceIn(45, 100)
+        val diff = strengthWithSquad - opponentStrength
         val homeGoals = (random.nextInt(0, 3) + if (diff > 8) 1 else 0).coerceAtMost(5)
         val awayGoals = (random.nextInt(0, 3) + if (diff < -8) 1 else 0).coerceAtMost(5)
         val possession = (50 + diff + random.nextInt(-12, 13)).coerceIn(25, 75)
