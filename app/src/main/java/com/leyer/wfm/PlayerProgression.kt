@@ -8,11 +8,22 @@ data class PlayerProgressReport(
 )
 
 object PlayerProgression {
-    fun afterMatch(players: List<CareerPlayer>, week: Int, trainer: Trainer): PlayerProgressReport {
-        val activeIds = players.filter { it.injuryWeeks == 0 }.take(11).map { it.id }.toSet()
+    fun afterMatch(players: List<CareerPlayer>, week: Int, trainer: Trainer, redCard: Boolean = false): PlayerProgressReport {
+        val active = players.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
+        val activeIds = active.map { it.id }.toSet()
+        val redCardId = if (redCard && active.isNotEmpty()) {
+            active[Random(week.toLong() * 31337L).nextInt(active.size)].id
+        } else null
         val events = mutableListOf<String>()
         val updated = players.map { player ->
-            if (player.injuryWeeks > 0) {
+            if (player.suspensionWeeks > 0) {
+                val remaining = (player.suspensionWeeks - 1).coerceAtLeast(0)
+                player.copy(suspensionWeeks = remaining, fitness = (player.fitness + 10).coerceAtMost(100))
+                    .also { if (remaining == 0) events += "${player.name} отбыл дисквалификацию" }
+            } else if (player.id == redCardId) {
+                events += "Дисквалификация: ${player.name} пропустит 2 матча после удаления."
+                player.copy(suspensionWeeks = 2, fitness = (player.fitness - 5).coerceAtLeast(45))
+            } else if (player.injuryWeeks > 0) {
                 val remaining = (player.injuryWeeks - 1).coerceAtLeast(0)
                 player.copy(
                     injuryWeeks = remaining,
@@ -58,7 +69,8 @@ object PlayerProgression {
                 age = player.age + 1,
                 contractYears = remaining,
                 fitness = 100,
-                injuryWeeks = 0
+                injuryWeeks = 0,
+                suspensionWeeks = 0
             )
         }
         return PlayerProgressReport(updated, events)
