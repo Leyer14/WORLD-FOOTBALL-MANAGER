@@ -1,6 +1,7 @@
 package com.leyer.wfm
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +30,28 @@ private val Muted = Color(0xFF91A49A)
 
 data class Club(val name: String, val country: String, val league: String, val rating: Int, val budget: Int)
 data class Player(val name: String, val position: String, val age: Int, val rating: Int)
+data class Trainer(
+    val firstName: String, val lastName: String, val age: Int, val nationality: String,
+    val specialty: String, val style: String, val archetype: String
+)
+
+private fun loadTrainer(context: Context): Trainer? {
+    val p = context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE)
+    val first = p.getString("trainer_first", null) ?: return null
+    return Trainer(first, p.getString("trainer_last", "") ?: "", p.getInt("trainer_age", 38),
+        p.getString("trainer_nationality", "Германия") ?: "Германия",
+        p.getString("trainer_specialty", "Тактика") ?: "Тактика",
+        p.getString("trainer_style", "Контроль мяча") ?: "Контроль мяча",
+        p.getString("trainer_archetype", "Современный") ?: "Современный")
+}
+
+private fun saveTrainer(context: Context, t: Trainer) {
+    context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE).edit()
+        .putString("trainer_first", t.firstName).putString("trainer_last", t.lastName)
+        .putInt("trainer_age", t.age).putString("trainer_nationality", t.nationality)
+        .putString("trainer_specialty", t.specialty).putString("trainer_style", t.style)
+        .putString("trainer_archetype", t.archetype).apply()
+}
 
 private val clubs = listOf(
     Club("Manchester City", "Англия", "Premier League", 91, 180),
@@ -74,6 +98,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun WfmApp() {
+    val context = LocalContext.current
+    var trainer by remember { mutableStateOf(loadTrainer(context)) }
     var selectedClub by remember { mutableStateOf<Club?>(null) }
     var tab by remember { mutableStateOf("Клуб") }
     var week by remember { mutableIntStateOf(1) }
@@ -90,14 +116,18 @@ fun WfmApp() {
         onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(modifier = Modifier.fillMaxSize(), color = Bg) {
-            if (selectedClub == null) {
-                ClubPicker(onSelect = { selectedClub = it })
-            } else {
-                Column(Modifier.fillMaxSize()) {
-                    Header(selectedClub!!, week)
+            when {
+                trainer == null -> TrainerCreator { created ->
+                    saveTrainer(context, created)
+                    trainer = created
+                }
+                selectedClub == null -> ClubPicker(onSelect = { selectedClub = it })
+                else -> Column(Modifier.fillMaxSize()) {
+                    Header(selectedClub!!, week, trainer!!)
                     Box(Modifier.weight(1f)) {
                         when (tab) {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
+                                trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
                                     val a = Random.nextInt(0, 4)
                                     val b = Random.nextInt(0, 4)
@@ -110,11 +140,17 @@ fun WfmApp() {
                             "Состав" -> SquadScreen()
                             "Тактика" -> TacticsScreen(formation, { formation = it })
                             "Финансы" -> FinanceScreen(selectedClub!!)
-                            else -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, onPlay = { week++ })
+                            "Тренер" -> TrainerProfileScreen(trainer!!, onChange = {
+                                context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE).edit().clear().apply()
+                                trainer = null
+                                selectedClub = null
+                            })
+                            else -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
+                                trainer!!.firstName + " " + trainer!!.lastName, onPlay = { week++ })
                         }
                     }
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Тактика", "Финансы").forEach { item ->
+                        listOf("Клуб", "Состав", "Тактика", "Финансы", "Тренер").forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
@@ -123,7 +159,8 @@ fun WfmApp() {
                                         "Клуб" -> Icons.Default.Home
                                         "Состав" -> Icons.Default.Groups
                                         "Тактика" -> Icons.Default.Tune
-                                        else -> Icons.Default.AccountBalanceWallet
+                                        "Финансы" -> Icons.Default.AccountBalanceWallet
+                                        else -> Icons.Default.Person
                                     }, contentDescription = item
                                 ) },
                                 label = { Text(item) },
@@ -140,12 +177,139 @@ fun WfmApp() {
 }
 
 @Composable
-fun Header(club: Club, week: Int) {
+fun TrainerCreator(onSave: (Trainer) -> Unit) {
+    var first by remember { mutableStateOf("") }
+    var last by remember { mutableStateOf("") }
+    var age by remember { mutableIntStateOf(38) }
+    var nationality by remember { mutableStateOf("Германия") }
+    var specialty by remember { mutableStateOf("Тактика") }
+    var style by remember { mutableStateOf("Контроль мяча") }
+    var archetype by remember { mutableStateOf("Современный") }
+    val specialties = listOf("Тактика", "Мотивация", "Развитие молодёжи", "Трансферы", "Физическая подготовка")
+    val styles = listOf("Контроль мяча", "Высокий прессинг", "Контратаки", "Оборонительный футбол", "Прямой футбол")
+    val looks = listOf("Современный", "Классический", "Молодой специалист", "Опытный ветеран")
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Spacer(Modifier.height(18.dp))
+        Text("WORLD FOOTBALL MANAGER", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("Создай своего тренера", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
+        Text("Твоя карьера начинается с личности главного тренера.", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(18.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(76.dp).background(Color(0xFF263B31), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                            Text(((first.firstOrNull()?.toString() ?: "Т") + (last.firstOrNull()?.toString() ?: "Р")).uppercase(),
+                                color = Green, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(archetype, color = Green, fontWeight = FontWeight.Bold)
+                        Text("Предпросмотр тренера", color = Muted, fontSize = 11.sp)
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(first, { first = it }, Modifier.fillMaxWidth(), label = { Text("Имя") },
+                    singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
+            }
+            item {
+                OutlinedTextField(last, { last = it }, Modifier.fillMaxWidth(), label = { Text("Фамилия") },
+                    singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
+            }
+            item {
+                OutlinedTextField(nationality, { nationality = it }, Modifier.fillMaxWidth(), label = { Text("Национальность") },
+                    singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
+            }
+            item {
+                Text("Возраст: $age", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Slider(value = age.toFloat(), onValueChange = { age = it.toInt() }, valueRange = 25f..75f,
+                    steps = 49, colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green))
+            }
+            item { Text("ТРЕНЕРСКАЯ СПЕЦИАЛИЗАЦИЯ", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            item {
+                specialties.forEach { option ->
+                    Row(Modifier.fillMaxWidth().clickable { specialty = option }.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = specialty == option, onClick = { specialty = option },
+                            colors = RadioButtonDefaults.colors(selectedColor = Green))
+                        Text(option, color = Color.White, fontSize = 14.sp)
+                    }
+                }
+            }
+            item { Text("ФИРМЕННЫЙ СТИЛЬ ИГРЫ", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            item {
+                styles.forEach { option ->
+                    Row(Modifier.fillMaxWidth().clickable { style = option }.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = style == option, onClick = { style = option },
+                            colors = RadioButtonDefaults.colors(selectedColor = Green))
+                        Text(option, color = Color.White, fontSize = 14.sp)
+                    }
+                }
+            }
+            item { Text("ОБРАЗ ТРЕНЕРА", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            item {
+                looks.forEach { option ->
+                    FilterChip(selected = archetype == option, onClick = { archetype = option },
+                        label = { Text(option) }, colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF263B31), selectedLabelColor = Green))
+                }
+            }
+        }
+        Button(onClick = { onSave(Trainer(first.trim(), last.trim(), age, nationality.trim(), specialty, style, archetype)) },
+            enabled = first.isNotBlank() && last.isNotBlank() && nationality.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
+            shape = RoundedCornerShape(14.dp)) {
+            Text("СОЗДАТЬ ТРЕНЕРА И НАЧАТЬ КАРЬЕРУ", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun TrainerProfileScreen(trainer: Trainer, onChange: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        SectionTitle("ПРОФИЛЬ ГЛАВНОГО ТРЕНЕРА")
+        Spacer(Modifier.height(16.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(88.dp).background(Color(0xFF263B31), RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {
+                    Text((trainer.firstName.first().toString() + trainer.lastName.first().toString()).uppercase(),
+                        color = Green, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("${trainer.firstName} ${trainer.lastName}", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("${trainer.nationality} • ${trainer.age} лет", color = Muted)
+                Divider(Modifier.padding(vertical = 16.dp), color = Color(0xFF2A3933))
+                ProfileLine("Специализация", trainer.specialty)
+                ProfileLine("Стиль игры", trainer.style)
+                ProfileLine("Образ", trainer.archetype)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Профиль тренера хранится на устройстве и будет доступен после перезапуска игры.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(onClick = onChange, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            Text("СОЗДАТЬ ДРУГОГО ТРЕНЕРА", color = Green)
+        }
+    }
+}
+
+@Composable
+fun ProfileLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Muted, fontSize = 13.sp)
+        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun Header(club: Club, week: Int, trainer: Trainer) {
     Row(Modifier.fillMaxWidth().background(Panel).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("WORLD FOOTBALL MANAGER", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Text(club.name, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("${club.league}  •  Сезон 1 / Тур $week", color = Muted, fontSize = 12.sp)
+            Text("${trainer.firstName} ${trainer.lastName} • ${club.league} • Тур $week", color = Muted, fontSize = 11.sp)
         }
         Text("WFM", color = Green, fontWeight = FontWeight.Black, fontSize = 19.sp)
     }
@@ -200,14 +364,14 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int, onPlay: () -> Unit) {
+fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int, trainerName: String, onPlay: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         SectionTitle("ОБЗОР КЛУБА")
         Spacer(Modifier.height(12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(18.dp)) {
                 Text(club.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Главный тренер • Первый сезон", color = Muted, fontSize = 12.sp)
+                Text("Главный тренер: $trainerName • Первый сезон", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     StatCard("Очки", points.toString(), Modifier.weight(1f))
