@@ -8,8 +8,15 @@ data class PlayerProgressReport(
 )
 
 object PlayerProgression {
-    fun afterMatch(players: List<CareerPlayer>, week: Int, trainer: Trainer, redCard: Boolean = false): PlayerProgressReport {
-        val active = players.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
+    fun afterMatch(
+        players: List<CareerPlayer>,
+        week: Int,
+        trainer: Trainer,
+        redCard: Boolean = false,
+        selectedIds: Set<String> = emptySet()
+    ): PlayerProgressReport {
+        val active = (if (selectedIds.isEmpty()) players else players.filter { it.id in selectedIds })
+            .filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
         val activeIds = active.map { it.id }.toSet()
         val redCardId = if (redCard && active.isNotEmpty()) {
             active[Random(week.toLong() * 31337L).nextInt(active.size)].id
