@@ -30,7 +30,7 @@ object PromotionEngine {
     ): SeasonMovement? {
         val order = divisionOrders[userClub.countryCode] ?: return null
         val currentTier = order.indexOf(userClub.divisionId)
-        if (currentTier < 0 || finalTable.isEmpty()) return null
+        if (currentTier < 0 || finalTable.size < 6) return null
         val rank = finalTable.indexOfFirst { it.team == userClub.name } + 1
         if (rank <= 0) return null
         val teamCount = finalTable.size
