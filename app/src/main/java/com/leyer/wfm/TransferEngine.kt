@@ -24,6 +24,13 @@ data class CareerPlayer(
     val heightCm: Int = 0
 )
 
+data class TransferNegotiationResult(
+    val status: String,
+    val counterFeeM: Int,
+    val counterWageK: Int,
+    val message: String
+)
+
 object TransferEngine {
     private val firstNames = listOf(
         "Oliver","Liam","Noah","Ethan","Lucas","Mason","Leo","Oscar","Theo","James",
@@ -75,6 +82,24 @@ object TransferEngine {
                 contractYears = 0
             )
         }.distinctBy { it.name }
+    }
+
+    fun negotiate(player: CareerPlayer, feeM: Int, wageK: Int, years: Int): TransferNegotiationResult {
+        val fee = feeM.coerceAtLeast(0)
+        val wage = wageK.coerceAtLeast(0)
+        val minimumFee = (player.valueM * 0.92).toInt().coerceAtLeast(1)
+        val minimumWage = (player.wageK * if (player.rating >= 85) 1.02 else 0.94).toInt().coerceAtLeast(1)
+        val feeFloor = (player.valueM * 0.72).toInt().coerceAtLeast(1)
+        val wageFloor = (player.wageK * 0.72).toInt().coerceAtLeast(1)
+        return when {
+            fee >= minimumFee && wage >= minimumWage ->
+                TransferNegotiationResult("ACCEPTED", fee, wage, "Клуб и футболист приняли условия. Контракт на $years года согласован.")
+            fee < feeFloor || wage < wageFloor ->
+                TransferNegotiationResult("REJECTED", minimumFee, minimumWage, "Предложение слишком далеко от ожиданий. Переговоры сорваны.")
+            else ->
+                TransferNegotiationResult("COUNTER", maxOf(minimumFee, fee), maxOf(minimumWage, wage),
+                    "Клуб выдвинул встречные условия. Пересмотри сумму и зарплату.")
+        }
     }
 
     fun valueFor(rating: Int, age: Int): Int {
