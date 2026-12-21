@@ -144,9 +144,7 @@ fun WfmApp() {
         val saved = club?.let { prefs.getString("squad_" + it.id, null) }
             ?: if (club != null && oldClubId == club.id) prefs.getString("squad", null) else null
         val restored = TransferEngine.deserialize(saved)
-        mutableStateOf(restored.ifEmpty {
-            club?.let { LigaFootDatabase.loadSquad(context, it.id).ifEmpty { TransferEngine.initialSquad(it) } } ?: emptyList()
-        })
+        mutableStateOf(restored.ifEmpty { club?.let { TransferEngine.initialSquad(it) } ?: emptyList() })
     }
     var slotAssignments by remember(selectedClub?.id, formation) {
         mutableStateOf(run {
@@ -167,9 +165,7 @@ fun WfmApp() {
         val saved = club?.let { prefs.getString("transfer_market_" + it.id, null) }
             ?: if (club != null && oldClubId == club.id) prefs.getString("transfer_market", null) else null
         val restored = TransferEngine.deserialize(saved)
-        mutableStateOf(restored.ifEmpty {
-            club?.let { TransferEngine.initialMarket(LigaFootDatabase.loadMarket(context, it.id)) } ?: TransferEngine.initialMarket()
-        })
+        mutableStateOf(restored.ifEmpty { TransferEngine.initialMarket() })
     }
     var transferBudgetM by remember(selectedClub?.id) {
         mutableIntStateOf(selectedClub?.let { prefs.getInt("transfer_budget_" + it.id, it.budget) } ?: 25)
@@ -235,7 +231,11 @@ fun WfmApp() {
         onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(modifier = Modifier.fillMaxSize(), color = Bg) {
-            when {
+            if (!databaseReady) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Подготовка базы клубов и футболистов...", color = Green, fontWeight = FontWeight.Bold)
+                }
+            } else when {
                 trainer == null -> TrainerCreator { created ->
                     saveTrainer(context, created)
                     trainer = created
