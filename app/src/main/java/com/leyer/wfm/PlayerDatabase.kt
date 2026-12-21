@@ -24,7 +24,7 @@ object PlayerDatabase {
         "netherlands.txt" to "Нидерланды",
         "brazil.txt" to "Бразилия"
     )
-    private val row = Regex("""^\\s*(.+?),\\s*([GDMF](?:\\|[GDMF])?),\\s*([^,]+),\\s*b\\.\\s*(\\d{1,2}\\s+[A-Za-z]{3}\\s+\\d{4})""")
+    private val row = Regex("""^\s*(.+?),\s*([GDMF](?:\|[GDMF])?),\s*([^,]+),\s*b\.\s*(\d{1,2}\s+[A-Za-z]{3}\s+\d{4})""")
 
     fun load(context: Context): List<ScoutPlayer> {
         return countries.entries.flatMap { (file, country) ->
