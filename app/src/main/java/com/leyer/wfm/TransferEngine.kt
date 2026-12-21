@@ -14,7 +14,14 @@ data class CareerPlayer(
     val fitness: Int = 100,
     val injuryWeeks: Int = 0,
     val experience: Int = 0,
-    val suspensionWeeks: Int = 0
+    val suspensionWeeks: Int = 0,
+    val sourceClubId: String = "",
+    val sourceClubName: String = "",
+    val nationality: String = "",
+    val photoUrl: String = "",
+    val birthDate: String = "",
+    val foot: String = "",
+    val heightCm: Int = 0
 )
 
 object TransferEngine {
@@ -30,7 +37,8 @@ object TransferEngine {
     )
     private val positions = listOf("ВР","ПЗ","ЦЗ","ЦЗ","ЛЗ","ОП","ЦП","ЦП","АП","ПВ","НП","ЛВ","ВР","ЦЗ","ЦП","НП","ПЗ","ЛВ")
 
-    fun initialSquad(club: Club): List<CareerPlayer> {
+    fun initialSquad(club: Club, realPlayers: List<CareerPlayer> = emptyList()): List<CareerPlayer> {
+        if (realPlayers.isNotEmpty()) return realPlayers.distinctBy { it.id }.take(30)
         val random = Random(club.name.hashCode())
         return (0 until 18).map { index ->
             val age = random.nextInt(19, 34)
@@ -49,7 +57,8 @@ object TransferEngine {
         }
     }
 
-    fun initialMarket(): List<CareerPlayer> {
+    fun initialMarket(realPlayers: List<CareerPlayer> = emptyList()): List<CareerPlayer> {
+        if (realPlayers.isNotEmpty()) return realPlayers.distinctBy { it.id }.take(120)
         val random = Random(20261221)
         return (0 until 36).map { index ->
             val age = random.nextInt(17, 33)
@@ -80,20 +89,28 @@ object TransferEngine {
     }
 
     fun serialize(players: List<CareerPlayer>): String = players.joinToString(";") { p ->
-        listOf(p.id,p.name,p.position,p.age,p.rating,p.valueM,p.wageK,p.contractYears,p.fitness,p.injuryWeeks,p.experience,p.suspensionWeeks).joinToString("~")
+        listOf(p.id,p.name,p.position,p.age,p.rating,p.valueM,p.wageK,p.contractYears,p.fitness,p.injuryWeeks,p.experience,p.suspensionWeeks,
+            p.sourceClubId,p.sourceClubName,p.nationality,p.photoUrl,p.birthDate,p.foot,p.heightCm).joinToString("~")
     }
 
     fun deserialize(value: String?): List<CareerPlayer> {
         if (value.isNullOrBlank()) return emptyList()
         return value.split(";").mapNotNull { item ->
             val p = item.split("~")
-            if (p.size != 8 && p.size != 11 && p.size != 12) null else runCatching {
+            if (p.size != 8 && p.size != 11 && p.size != 12 && p.size != 19) null else runCatching {
                 CareerPlayer(
                     p[0],p[1],p[2],p[3].toInt(),p[4].toInt(),p[5].toInt(),p[6].toInt(),p[7].toInt(),
                     if (p.size >= 11) p[8].toInt() else 100,
                     if (p.size >= 11) p[9].toInt() else 0,
                     if (p.size >= 11) p[10].toInt() else 0,
-                    if (p.size == 12) p[11].toInt() else 0
+                    if (p.size >= 12) p[11].toInt() else 0,
+                    if (p.size == 19) p[12] else "",
+                    if (p.size == 19) p[13] else "",
+                    if (p.size == 19) p[14] else "",
+                    if (p.size == 19) p[15] else "",
+                    if (p.size == 19) p[16] else "",
+                    if (p.size == 19) p[17] else "",
+                    if (p.size == 19) p[18].toIntOrNull() ?: 0 else 0
                 )
             }.getOrNull()
         }
