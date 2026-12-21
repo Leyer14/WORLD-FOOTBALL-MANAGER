@@ -547,7 +547,7 @@ fun MainMenu(onNewCareer: () -> Unit) {
                         }
                         Spacer(Modifier.height(16.dp))
                         Box(Modifier.fillMaxWidth().height(150.dp).background(
-                            Brush.verticalGradient(listOf(Color(0xFF245A3D), Color(0xFF10251B)), RoundedCornerShape(17.dp)),
+                            Brush.verticalGradient(listOf(Color(0xFF245A3D), Color(0xFF10251B))), RoundedCornerShape(17.dp)),
                             contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Default.Stadium, null, tint = Color(0xFFB7F5CB), modifier = Modifier.size(54.dp))
