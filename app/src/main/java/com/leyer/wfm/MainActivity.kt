@@ -71,8 +71,9 @@ private fun mergeRealSquad(existing: List<CareerPlayer>, databasePlayers: List<C
     // Replace the previous database snapshot completely; preserve only genuine incoming signings.
     val currentClubId = databasePlayers.firstOrNull()?.sourceClubId.orEmpty()
     val incomingPlayers = existing.filter {
-        !it.id.startsWith("s_") && it.sourceClubId.isNotBlank() &&
-            currentClubId.isNotBlank() && it.sourceClubId != currentClubId
+        it.id.startsWith("academy_") ||
+            (!it.id.startsWith("s_") && it.sourceClubId.isNotBlank() &&
+                currentClubId.isNotBlank() && it.sourceClubId != currentClubId)
     }
     return (databasePlayers + incomingPlayers).distinctBy { it.id }.take(55)
 }
