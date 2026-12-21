@@ -1,0 +1,304 @@
+package com.leyer.wfm
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.random.Random
+
+private val Bg = Color(0xFF0B1110)
+private val Panel = Color(0xFF151F1C)
+private val Green = Color(0xFF7BE0A2)
+private val Muted = Color(0xFF91A49A)
+
+data class Club(val name: String, val country: String, val league: String, val rating: Int, val budget: Int)
+data class Player(val name: String, val position: String, val age: Int, val rating: Int)
+
+private val clubs = listOf(
+    Club("Manchester City", "Англия", "Premier League", 91, 180),
+    Club("Liverpool", "Англия", "Premier League", 89, 125),
+    Club("Arsenal", "Англия", "Premier League", 88, 110),
+    Club("Real Madrid", "Испания", "La Liga", 92, 200),
+    Club("Barcelona", "Испания", "La Liga", 88, 95),
+    Club("Atlético Madrid", "Испания", "La Liga", 86, 75),
+    Club("Inter", "Италия", "Serie A", 88, 90),
+    Club("AC Milan", "Италия", "Serie A", 85, 65),
+    Club("Juventus", "Италия", "Serie A", 85, 80),
+    Club("Bayern München", "Германия", "Bundesliga", 90, 150),
+    Club("Borussia Dortmund", "Германия", "Bundesliga", 85, 70),
+    Club("Paris Saint-Germain", "Франция", "Ligue 1", 89, 160),
+    Club("Ajax", "Нидерланды", "Eredivisie", 81, 35),
+    Club("PSV", "Нидерланды", "Eredivisie", 82, 40),
+    Club("Zenit", "Россия", "РПЛ", 79, 45),
+    Club("Краснодар", "Россия", "РПЛ", 77, 30),
+    Club("Шахтёр", "Украина", "УПЛ", 77, 28),
+    Club("Динамо Киев", "Украина", "УПЛ", 75, 22),
+    Club("LA Galaxy", "США", "MLS", 76, 35),
+    Club("Inter Miami", "США", "MLS", 82, 55),
+    Club("Flamengo", "Бразилия", "Brasileirão", 83, 55),
+    Club("Palmeiras", "Бразилия", "Brasileirão", 84, 60)
+)
+
+private val samplePlayers = listOf(
+    Player("Вратарь", "ВР", 27, 78), Player("Правый защитник", "ПЗ", 25, 80),
+    Player("Центральный защитник", "ЦЗ", 28, 84), Player("Центральный защитник", "ЦЗ", 24, 82),
+    Player("Левый защитник", "ЛЗ", 26, 79), Player("Опорный полузащитник", "ОП", 27, 85),
+    Player("Центральный полузащитник", "ЦП", 24, 83), Player("Атакующий полузащитник", "АП", 23, 86),
+    Player("Правый вингер", "ПВ", 25, 87), Player("Нападающий", "НП", 27, 89),
+    Player("Левый вингер", "ЛВ", 24, 85), Player("Резервный вратарь", "ВР", 22, 72),
+    Player("Защитник", "ЗЩ", 21, 74), Player("Полузащитник", "ПЗ", 20, 76),
+    Player("Нападающий", "НП", 19, 73)
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { WfmApp() }
+    }
+}
+
+@Composable
+fun WfmApp() {
+    var selectedClub by remember { mutableStateOf<Club?>(null) }
+    var tab by remember { mutableStateOf("Клуб") }
+    var week by remember { mutableIntStateOf(1) }
+    var wins by remember { mutableIntStateOf(0) }
+    var draws by remember { mutableIntStateOf(0) }
+    var losses by remember { mutableIntStateOf(0) }
+    var points by remember { mutableIntStateOf(0) }
+    var lastResult by remember { mutableStateOf("Сезон ещё не начат") }
+    var formation by remember { mutableStateOf("4-3-3") }
+    var morale by remember { mutableIntStateOf(82) }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Bg, surface = Panel, primary = Green,
+        onBackground = Color.White, onSurface = Color.White
+    )) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Bg) {
+            if (selectedClub == null) {
+                ClubPicker(onSelect = { selectedClub = it })
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Header(selectedClub!!, week)
+                    Box(Modifier.weight(1f)) {
+                        when (tab) {
+                            "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
+                                onPlay = {
+                                    val a = Random.nextInt(0, 4)
+                                    val b = Random.nextInt(0, 4)
+                                    lastResult = "Матч завершён: $a : $b"
+                                    if (a > b) { wins++; points += 3; morale = (morale + 2).coerceAtMost(100) }
+                                    else if (a == b) { draws++; points++; }
+                                    else { losses++; morale = (morale - 3).coerceAtLeast(30) }
+                                    week++
+                                })
+                            "Состав" -> SquadScreen()
+                            "Тактика" -> TacticsScreen(formation, { formation = it })
+                            "Финансы" -> FinanceScreen(selectedClub!!)
+                            else -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, onPlay = { week++ })
+                        }
+                    }
+                    NavigationBar(containerColor = Panel, contentColor = Green) {
+                        listOf("Клуб", "Состав", "Тактика", "Финансы").forEach { item ->
+                            NavigationBarItem(
+                                selected = tab == item,
+                                onClick = { tab = item },
+                                icon = { Icon(
+                                    when(item) {
+                                        "Клуб" -> Icons.Default.Home
+                                        "Состав" -> Icons.Default.Groups
+                                        "Тактика" -> Icons.Default.Tune
+                                        else -> Icons.Default.AccountBalanceWallet
+                                    }, contentDescription = item
+                                ) },
+                                label = { Text(item) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Green,
+                                    selectedTextColor = Green, indicatorColor = Color(0xFF263B31),
+                                    unselectedIconColor = Muted, unselectedTextColor = Muted)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Header(club: Club, week: Int) {
+    Row(Modifier.fillMaxWidth().background(Panel).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("WORLD FOOTBALL MANAGER", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text(club.name, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("${club.league}  •  Сезон 1 / Тур $week", color = Muted, fontSize = 12.sp)
+        }
+        Text("WFM", color = Green, fontWeight = FontWeight.Black, fontSize = 19.sp)
+    }
+}
+
+@Composable
+fun ClubPicker(onSelect: (Club) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Spacer(Modifier.height(20.dp))
+        Text("WORLD FOOTBALL", color = Green, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("MANAGER", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+        Text("Построй свою футбольную империю", color = Muted)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Найти клуб...") }, singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
+        Spacer(Modifier.height(12.dp))
+        Text("ВЫБЕРИ СВОЙ КЛУБ", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(clubs.filter { it.name.contains(query, true) || it.country.contains(query, true) || it.league.contains(query, true) }) { club ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onSelect(club) }) {
+                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(club.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("${club.country} • ${club.league}", color = Muted, fontSize = 12.sp)
+                        }
+                        Text("РЕЙТИНГ ${club.rating}", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionTitle(title: String) {
+    Text(title, color = Green, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+}
+
+@Composable
+fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(value, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Green)
+            Text(label, color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int, onPlay: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        SectionTitle("ОБЗОР КЛУБА")
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp)) {
+                Text(club.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Главный тренер • Первый сезон", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    StatCard("Очки", points.toString(), Modifier.weight(1f))
+                    StatCard("Мораль", "$morale%", Modifier.weight(1f))
+                    StatCard("Бюджет", "€${club.budget}м", Modifier.weight(1f))
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        SectionTitle("РЕЗУЛЬТАТЫ СЕЗОНА")
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            StatCard("Победы", wins.toString(), Modifier.weight(1f))
+            StatCard("Ничьи", draws.toString(), Modifier.weight(1f))
+            StatCard("Поражения", losses.toString(), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(18.dp))
+        SectionTitle("ПОСЛЕДНЕЕ СОБЫТИЕ")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()) {
+            Text(result, Modifier.padding(16.dp), color = Color.White)
+        }
+        Spacer(Modifier.weight(1f))
+        Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(54.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
+            shape = RoundedCornerShape(14.dp)) {
+            Icon(Icons.Default.SportsSoccer, null)
+            Spacer(Modifier.width(8.dp))
+            Text("ПРОВЕСТИ СЛЕДУЮЩИЙ МАТЧ", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun SquadScreen() {
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        SectionTitle("ПЕРВАЯ КОМАНДА")
+        Text("Состав • 15 игроков", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(samplePlayers) { player ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).background(Color(0xFF263B31), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            Text(player.position, color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(player.name, fontWeight = FontWeight.SemiBold)
+                            Text("Возраст: ${player.age}", color = Muted, fontSize = 11.sp)
+                        }
+                        Text(player.rating.toString(), color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TacticsScreen(formation: String, onFormation: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        SectionTitle("ТАКТИЧЕСКАЯ СХЕМА")
+        Spacer(Modifier.height(14.dp))
+        listOf("4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "5-3-2").forEach { shape ->
+            Card(colors = CardDefaults.cardColors(containerColor = if (formation == shape) Color(0xFF263B31) else Panel),
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    .clickable { onFormation(shape) }) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(shape, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    if (formation == shape) Icon(Icons.Default.CheckCircle, null, tint = Green)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("УСТАНОВКА")
+        Text("Сбалансированная • Средний прессинг • Быстрые атаки", color = Muted, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+@Composable
+fun FinanceScreen(club: Club) {
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        SectionTitle("ФИНАНСЫ КЛУБА")
+        Spacer(Modifier.height(12.dp))
+        StatCard("Трансферный бюджет", "€${club.budget} млн", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        StatCard("Зарплатный фонд", "€2,4 млн / нед.", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        StatCard("Доходы от спонсоров", "€18 млн / сезон", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(18.dp))
+        Text("Финансовые показатели демонстрационные. Управление трансферами и контрактами появится в следующих версиях.", color = Muted, fontSize = 12.sp)
+    }
+}
