@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -875,7 +877,7 @@ fun TacticsScreen(
     onPressing: (String) -> Unit,
     onTempo: (String) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionTitle("ТАКТИЧЕСКАЯ СХЕМА")
         Spacer(Modifier.height(10.dp))
         listOf("4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "5-3-2").forEach { shape ->
