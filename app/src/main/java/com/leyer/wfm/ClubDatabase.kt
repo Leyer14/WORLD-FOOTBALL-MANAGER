@@ -137,5 +137,12 @@ object ClubDatabase {
         Club("SC Corinthians Paulista", "Бразилия", "Brasileirão", 70, 25),
         Club("SC Internacional", "Бразилия", "Brasileirão", 70, 25),
         Club("SE Palmeiras", "Бразилия", "Brasileirão", 70, 25),
+        // Additional real clubs from requested competitions; league game ratings/budgets are balancing values.
+        Club("LA Galaxy", "США", "MLS", 70, 25),
+        Club("Inter Miami CF", "США", "MLS", 70, 25),
+        Club("Zenit", "Россия", "РПЛ", 70, 25),
+        Club("Краснодар", "Россия", "РПЛ", 70, 25),
+        Club("Шахтёр Донецк", "Украина", "УПЛ", 70, 25),
+        Club("Динамо Киев", "Украина", "УПЛ", 70, 25),
     )
 }
