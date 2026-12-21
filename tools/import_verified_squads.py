@@ -111,7 +111,7 @@ def main():
         if not club:
             continue
         status = str(item.get("status", "a")).lower()
-        if status in ("u", "n"):
+        if status == "n":
             continue
         name = " ".join(x for x in (item.get("first_name", ""), item.get("second_name", "")) if x).strip()
         if not name:
@@ -150,7 +150,7 @@ def main():
     all_team_names = {str(t.get("name", "")) for t in teams_by_id.values()}
     print("Matched FPL teams:", ", ".join(sorted(matched_names)))
     print("Unmatched FPL teams:", ", ".join(sorted(all_team_names - matched_names)))
-    if len(valid) < 18:
+    if len(valid) < len(teams_by_id):
         raise RuntimeError(
             f"Only {len(valid)} of {len(teams_by_id)} Premier League club squads matched; refusing incomplete import. "
             f"Check WFM club aliases and country membership."
