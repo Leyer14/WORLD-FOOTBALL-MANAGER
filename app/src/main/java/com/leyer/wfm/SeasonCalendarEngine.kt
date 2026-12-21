@@ -16,9 +16,10 @@ object SeasonCalendarEngine {
     }
 
     private fun scheduledCupRound(cup: CupState, seasonRounds: Int): Int {
-        val totalRounds = totalCupRounds(cup.teams.size)
-        if (totalRounds == 0) return Int.MAX_VALUE
-        val completedRounds = (cup.round - 1).coerceIn(0, totalRounds - 1)
+        val remainingRounds = totalCupRounds(cup.teams.size)
+        if (remainingRounds == 0) return Int.MAX_VALUE
+        val completedRounds = (cup.round - 1).coerceAtLeast(0)
+        val totalRounds = completedRounds + remainingRounds
         return ceil((completedRounds + 1).toDouble() * seasonRounds.coerceAtLeast(totalRounds) / totalRounds)
             .toInt().coerceIn(1, seasonRounds.coerceAtLeast(1))
     }
