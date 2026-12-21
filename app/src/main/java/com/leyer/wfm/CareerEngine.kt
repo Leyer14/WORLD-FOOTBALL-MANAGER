@@ -50,12 +50,12 @@ object CareerEngine {
         var awayScored = 0
         goalMinutes.forEachIndexed { index, minute ->
             val home = if (homeScored == homeGoals) false else if (awayScored == awayGoals) true else random.nextBoolean()
-            if (home) { homeScored++; events += MatchEvent(minute, "⚽ Гол $$homeScored — $${club.name}") }
-            else { awayScored++; events += MatchEvent(minute, "⚽ Гол $$awayScored — $$opponent") }
+            if (home) { homeScored++; events += MatchEvent(minute, "⚽ Гол $homeScored — ${club.name}") }
+            else { awayScored++; events += MatchEvent(minute, "⚽ Гол $awayScored — $opponent") }
         }
         if (random.nextInt(100) < 24) events += MatchEvent(random.nextInt(15, 86), "🟨 Жёлтая карточка")
         if (random.nextInt(100) < 7) events += MatchEvent(random.nextInt(20, 84), "🔴 Удаление")
-        events += MatchEvent(90, "Матч завершён • Владение $$possession% • Удары $$shots:$$awayShots")
+        events += MatchEvent(90, "Матч завершён • Владение $possession% • Удары $shots:$awayShots")
         return MatchReport(homeGoals, awayGoals, opponent, possession, shots, awayShots, events.sortedBy { it.minute })
     }
 }
