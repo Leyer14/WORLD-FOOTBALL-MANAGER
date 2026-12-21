@@ -378,7 +378,7 @@ fun WfmApp() {
                     Box(Modifier.weight(1f)) {
                         when (tab) {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, lastMatchEvents,
-                                trainer!!.firstName + " " + trainer!!.lastName,
+                                trainer!!.firstName + " " + trainer!!.lastName, week, season,
                                 onPlay = {
                                     val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven, mentality, pressing, tempo, slotAssignments)
                                     playerSeasonStats = PlayerSeasonStats.record(playerSeasonStats, report.playerStats)
@@ -662,7 +662,7 @@ fun WfmApp() {
                                 selectedClub = null
                             })
                             else -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, lastMatchEvents,
-                                trainer!!.firstName + " " + trainer!!.lastName, onPlay = { week++ })
+                                trainer!!.firstName + " " + trainer!!.lastName, week, season, onPlay = { week++ })
                         }
                     }
                     val primaryTabs = listOf("Клуб", "Состав", "Тактика", "Трансферы")
@@ -1124,58 +1124,142 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int, matchEvents: List<String>, trainerName: String, onPlay: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        SectionTitle("ОБЗОР КЛУБА")
+fun ClubHome(
+    club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int,
+    matchEvents: List<String>, trainerName: String, week: Int, season: Int, onPlay: () -> Unit
+) {
+    val opponent = LeagueEngine.opponentFor(club, week)
+    val fixture = LeagueEngine.fixtureFor(club, week)
+    val isHome = fixture?.home == club.name
+    val totalMatches = (ClubDatabase.clubs.count { it.league == club.league } - 1).coerceAtLeast(1) * 2
+    val played = wins + draws + losses
+    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(15.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("WORLD FOOTBALL MANAGER  /  CAREER", color = Green, fontSize = 8.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                Text("Панель клуба", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+            }
+            Box(Modifier.size(42.dp).background(Color(0xFF20392B), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Shield, null, tint = Green, modifier = Modifier.size(23.dp))
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp)) {
-                Text(club.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Главный тренер: $trainerName • Первый сезон", color = Muted, fontSize = 12.sp)
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    StatCard("Очки", points.toString(), Modifier.weight(1f))
-                    StatCard("Мораль", "$morale%", Modifier.weight(1f))
-                    StatCard("Бюджет", "€${club.budget}м", Modifier.weight(1f))
+        Card(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(Color(0xFF294832), Color(0xFF17251F), Color(0xFF101A17)))
+            ).padding(17.dp)) {
+                Column {
+                    Text("СЕЗОН $season  •  ТУР ${week.coerceAtMost(totalMatches)} / $totalMatches",
+                        color = Color(0xFFD4F0C0), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(club.name, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black,
+                        maxLines = 2)
+                    Text("${club.country}  •  ${club.league}", color = Color(0xFFC5D5C9), fontSize = 11.sp)
+                    if (club.stadiumName.isNotBlank()) {
+                        Spacer(Modifier.height(5.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Stadium, null, tint = Green, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(club.stadiumName, color = Color(0xFFC5D5C9), fontSize = 9.sp)
+                            if (club.stadiumCapacity > 0) Text(" • ${club.stadiumCapacity} мест", color = Color(0xFFC5D5C9), fontSize = 9.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(15.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatCard("Очки", points.toString(), Modifier.weight(1f))
+                        StatCard("Мораль", "$morale%", Modifier.weight(1f))
+                        StatCard("Бюджет", "€${club.budget}м", Modifier.weight(1f))
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(15.dp))
+        SectionTitle("СЛЕДУЮЩИЙ МАТЧ")
+        Spacer(Modifier.height(8.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp),
+            modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (isHome) "ДОМА" else "В ГОСТЯХ", color = Green, fontSize = 9.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("ТУР $week", color = Muted, fontSize = 9.sp)
+                }
+                Spacer(Modifier.height(9.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(club.name, color = Green, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 2)
+                        Text(if (isHome) "Хозяева поля" else "Гости", color = Muted, fontSize = 9.sp)
+                    }
+                    Box(Modifier.padding(horizontal = 10.dp).background(Color(0xFF263B31), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Text("VS", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text(opponent, color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp,
+                            maxLines = 2, textAlign = TextAlign.End)
+                        Text(if (isHome) "Гости" else "Хозяева поля", color = Muted, fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(15.dp))
         SectionTitle("РЕЗУЛЬТАТЫ СЕЗОНА")
-        Spacer(Modifier.height(9.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatCard("Победы", wins.toString(), Modifier.weight(1f))
             StatCard("Ничьи", draws.toString(), Modifier.weight(1f))
             StatCard("Поражения", losses.toString(), Modifier.weight(1f))
         }
-        Spacer(Modifier.height(18.dp))
-        SectionTitle("ПОСЛЕДНЕЕ СОБЫТИЕ")
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
+        Spacer(Modifier.height(8.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Прогресс чемпионата", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text("$played / $totalMatches матчей", color = Muted, fontSize = 9.sp)
+                }
+                Spacer(Modifier.height(7.dp))
+                LinearProgressIndicator(
+                    progress = { (played.toFloat() / totalMatches.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp), color = Green, trackColor = Color(0xFF34413B)
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        SectionTitle("ПОСЛЕДНИЙ РЕЗУЛЬТАТ")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp),
             modifier = Modifier.fillMaxWidth()) {
-            Text(result, Modifier.padding(16.dp), color = Color.White)
+            Text(result, Modifier.padding(14.dp), color = Color.White, fontSize = 11.sp)
         }
         if (matchEvents.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             SectionTitle("ХРОНОЛОГИЯ ПОСЛЕДНЕГО МАТЧА")
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    matchEvents.take(40).forEach { event ->
+                    matchEvents.take(30).forEach { event ->
                         Row(verticalAlignment = Alignment.Top) {
-                            Text(event.substringBefore(" •"), color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(38.dp))
-                            Text(event.substringAfter(" •", event), color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            Text(event.substringBefore(" •"), color = Green, fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp, modifier = Modifier.width(38.dp))
+                            Text(event.substringAfter(" •", event), color = Color.White, fontSize = 10.sp,
+                                modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(13.dp))
         Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(54.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
-            shape = RoundedCornerShape(14.dp)) {
+            shape = RoundedCornerShape(15.dp)) {
             Icon(Icons.Default.SportsSoccer, null)
             Spacer(Modifier.width(8.dp))
-            Text("ПРОВЕСТИ СЛЕДУЮЩИЙ МАТЧ", fontWeight = FontWeight.Bold)
+            Text("ПРОВЕСТИ СЛЕДУЮЩИЙ МАТЧ", fontWeight = FontWeight.Black, fontSize = 11.sp)
         }
+        Text("Результаты и статистика рассчитываются игровым симулятором WFM.",
+            color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
     }
 }
 
