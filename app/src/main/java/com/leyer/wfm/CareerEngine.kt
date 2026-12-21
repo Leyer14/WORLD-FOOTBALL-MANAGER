@@ -16,8 +16,8 @@ data class MatchReport(
 object CareerEngine {
 
 
-    fun play(club: Club, formation: String, trainer: Trainer, morale: Int, week: Int, squad: List<CareerPlayer> = emptyList()): MatchReport {
-        val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L
+    fun play(club: Club, formation: String, trainer: Trainer, morale: Int, week: Int, squad: List<CareerPlayer> = emptyList(), season: Int = 1): MatchReport {
+        val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L xor season.toLong() * 104729L
         val random = Random(seed)
         val opponent = LeagueEngine.opponentFor(club, week)
         val opponentStrength = (club.rating + random.nextInt(-9, 10)).coerceIn(55, 96)
