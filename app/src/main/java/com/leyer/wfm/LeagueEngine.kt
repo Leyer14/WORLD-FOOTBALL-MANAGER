@@ -27,7 +27,9 @@ object LeagueEngine {
         if (teams.size % 2 != 0) teams.add("BYE")
         val n = teams.size
         val rounds = n - 1
-        val r = ((round - 1).coerceAtLeast(0)) % rounds
+        val normalizedRound = (round - 1).coerceAtLeast(0)
+        val r = normalizedRound % rounds
+        val secondLeg = normalizedRound >= rounds
         repeat(r) {
             val last = teams.removeAt(teams.lastIndex)
             teams.add(1, last)
@@ -36,7 +38,10 @@ object LeagueEngine {
             val a = teams[i]
             val b = teams[n - 1 - i]
             if (a == "BYE" || b == "BYE") null
-            else if ((r + i) % 2 == 0) LeagueFixture(a, b) else LeagueFixture(b, a)
+            else {
+                val firstLeg = if ((r + i) % 2 == 0) LeagueFixture(a, b) else LeagueFixture(b, a)
+                if (secondLeg) LeagueFixture(firstLeg.away, firstLeg.home) else firstLeg
+            }
         }
     }
 
