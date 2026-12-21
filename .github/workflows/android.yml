@@ -21,25 +21,34 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check duckdb
           mkdir -p /tmp/openfootballbase
-          curl --retry 3 --fail --silent --show-error --location \
-            "https://api.github.com/repos/florentfougeres/OpenFootballBase-Data/releases/tags/data-1.54.0" \
-            --output /tmp/openfootballbase/release.json
           python - <<'PY'
-          import json
-          p = "/tmp/openfootballbase/release.json"
-          release = json.load(open(p, encoding="utf-8"))
-          assets = release.get("assets", [])
-          print("Release:", release.get("tag_name"), "assets:", [a.get("name") for a in assets])
-          matches = [a for a in assets if a.get("name", "").endswith("-data.tar.gz")]
-          if not matches:
-              raise SystemExit("No *-data.tar.gz asset in pinned OpenFootballBase release")
-          print(matches[0]["browser_download_url"])
-          open("/tmp/openfootballbase/asset-url.txt", "w").write(matches[0]["browser_download_url"])
+          import hashlib, json, pathlib, urllib.request
+          base = "https://florentfougeres.github.io/OpenFootballBase/data/"
+          root = pathlib.Path("/tmp/openfootballbase")
+          root.mkdir(parents=True, exist_ok=True)
+          with urllib.request.urlopen(base + "manifest.json", timeout=60) as response:
+              manifest = json.load(response)
+          season = manifest.get("seasons", {}).get("2026/27")
+          if not season:
+              raise SystemExit("OpenFootballBase manifest has no 2026/27 season")
+          entries = [
+              season["files"]["squad"],
+              manifest["tables"]["club"],
+          ]
+          if "birth" in manifest.get("tables", {}):
+              entries.append(manifest["tables"]["birth"])
+          for entry in entries:
+              relative = entry["path"]
+              target = root / relative
+              target.parent.mkdir(parents=True, exist_ok=True)
+              url = base + relative
+              print("Downloading", url)
+              urllib.request.urlretrieve(url, target)
+              digest = hashlib.sha256(target.read_bytes()).hexdigest()
+              if entry.get("sha256") and digest != entry["sha256"]:
+                  raise SystemExit("SHA-256 mismatch for " + relative)
+          print("OpenFootballBase 2026/27 parquet files downloaded and verified")
           PY
-          curl --retry 3 --fail --location \
-            "$(cat /tmp/openfootballbase/asset-url.txt)" \
-            --output /tmp/openfootballbase/openfootballbase-data.tar.gz
-          tar -xzf /tmp/openfootballbase/openfootballbase-data.tar.gz -C /tmp/openfootballbase
           python tools/import_verified_squads.py \
             --source /tmp/openfootballbase \
             --database-gzip app/src/main/assets/football_data_2027.db.gz \
