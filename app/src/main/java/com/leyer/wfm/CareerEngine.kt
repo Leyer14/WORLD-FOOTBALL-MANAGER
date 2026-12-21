@@ -34,7 +34,16 @@ object CareerEngine {
             "Физическая подготовка" -> 1
             else -> 0
         }
-        val strength = (club.rating + tacticalBonus + coachBonus + (morale - 70) / 10).coerceIn(50, 100)
+        val reputationBonus = ((trainer.reputation - 50) / 20).coerceIn(-2, 2)
+        val styleBonus = when (trainer.style) {
+            "Контроль мяча" -> if (formation == "4-3-3" || formation == "4-2-3-1") 1 else 0
+            "Высокий прессинг" -> if (formation == "4-3-3" || formation == "3-5-2") 1 else 0
+            "Контратаки" -> if (formation == "5-3-2" || formation == "4-2-3-1") 1 else 0
+            "Оборонительный футбол" -> if (formation == "5-3-2") 2 else 0
+            "Прямой футбол" -> if (formation == "3-5-2") 1 else 0
+            else -> 0
+        }
+        val strength = (club.rating + tacticalBonus + coachBonus + reputationBonus + styleBonus + (morale - 70) / 10).coerceIn(45, 100)
         val available = squad.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
         val averageRating = available.takeIf { it.isNotEmpty() }?.map { it.rating }?.average()?.toInt() ?: club.rating
         val averageFitness = available.takeIf { it.isNotEmpty() }?.map { it.fitness }?.average()?.toInt() ?: 85
