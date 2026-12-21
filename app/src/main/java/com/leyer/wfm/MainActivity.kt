@@ -568,6 +568,8 @@ fun WfmApp() {
                             )
                             "Трансферы" -> TransferScreen(
                                 squad = squad,
+                                week = week,
+                                seasonRounds = (clubs.count { it.league == selectedClub!!.league } - 1).coerceAtLeast(1) * 2,
                                 market = transferMarket,
                                 budgetM = transferBudgetM,
                                 wageBillK = wageBillK,
@@ -1623,6 +1625,7 @@ fun LeagueScreen(club: Club, standings: List<StandingRow>, week: Int) {
 @Composable
 fun TransferScreen(
     squad: List<CareerPlayer>, market: List<CareerPlayer>, budgetM: Int, wageBillK: Int, wageLimitK: Int,
+    week: Int, seasonRounds: Int,
     onBuy: (CareerPlayer) -> Boolean, onSell: (CareerPlayer) -> Unit,
     scoutPlayers: List<ScoutPlayer>, onScoutSearch: (String) -> Unit,
     watchlist: Set<String>, onWatch: (ScoutPlayer) -> Unit
@@ -1634,6 +1637,7 @@ fun TransferScreen(
     var offerFee by remember(negotiatingPlayer?.id) { mutableIntStateOf(negotiatingPlayer?.valueM ?: 0) }
     var offerWage by remember(negotiatingPlayer?.id) { mutableIntStateOf(negotiatingPlayer?.wageK ?: 0) }
     var contractYears by remember(negotiatingPlayer?.id) { mutableIntStateOf(4) }
+    val windowOpen = TransferEngine.isTransferWindowOpen(week, seasonRounds)
 
     Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1647,6 +1651,21 @@ fun TransferScreen(
             }
         }
         Spacer(Modifier.height(13.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = if (windowOpen) Color(0xFF20392B) else Color(0xFF332923)),
+            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (windowOpen) Icons.Default.LockOpen else Icons.Default.Lock, null,
+                    tint = if (windowOpen) Green else Color(0xFFFFB28B), modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(if (windowOpen) "ТРАНСФЕРНОЕ ОКНО ОТКРЫТО" else "ТРАНСФЕРНОЕ ОКНО ЗАКРЫТО",
+                        color = if (windowOpen) Green else Color(0xFFFFB28B), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    Text("Тур $week • Летнее окно: 1–4 • Зимнее: середина сезона",
+                        color = Color.White.copy(alpha = 0.78f), fontSize = 9.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(9.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)),
             shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1740,7 +1759,7 @@ fun TransferScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(10.dp))
-                                val allowed = squad.size < 30 && wageBillK < wageLimitK && budgetM > 0
+                                val allowed = windowOpen && squad.size < 30 && wageBillK < wageLimitK && budgetM > 0
                                 Button(onClick = {
                                     negotiatingPlayer = player
                                     offerFee = player.valueM
@@ -1751,7 +1770,7 @@ fun TransferScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg, disabledContainerColor = Color(0xFF34413B))) {
                                     Icon(Icons.Default.SwapHoriz, null, modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("НАЧАТЬ ПЕРЕГОВОРЫ", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                    Text(if (windowOpen) "НАЧАТЬ ПЕРЕГОВОРЫ" else "ОКНО ЗАКРЫТО", fontWeight = FontWeight.Black, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -1775,7 +1794,7 @@ fun TransferScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text("€${(player.valueM * 0.7).toInt()}м", color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    TextButton(onClick = { onSell(player); message = "${player.name} продан за €${(player.valueM * 0.7).toInt()} млн." }) {
+                                    TextButton(onClick = { onSell(player); message = "${player.name} продан за €${(player.valueM * 0.7).toInt()} млн." }, enabled = windowOpen) {
                                         Text("ПРОДАТЬ", color = Color(0xFFFFA59C), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
