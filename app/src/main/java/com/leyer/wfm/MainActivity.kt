@@ -743,13 +743,24 @@ fun ProfileLine(label: String, value: String) {
 
 @Composable
 fun Header(club: Club, week: Int, trainer: Trainer) {
-    Row(Modifier.fillMaxWidth().background(Panel).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("WORLD FOOTBALL MANAGER", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            Text(club.name, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("${trainer.firstName} ${trainer.lastName} • ${club.league} • Тур $week", color = Muted, fontSize = 11.sp)
+    Row(Modifier.fillMaxWidth().background(
+        Brush.horizontalGradient(listOf(Color(0xFF1C3A2C), Panel, Bg))
+    ).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).background(Color(0xFF2A4B37), RoundedCornerShape(15.dp)),
+            contentAlignment = Alignment.Center) {
+            Text(club.name.split(" ").take(2).mapNotNull { it.firstOrNull() }.joinToString("").take(2).uppercase(),
+                color = Green, fontWeight = FontWeight.Black, fontSize = 16.sp)
         }
-        Text("WFM", color = Green, fontWeight = FontWeight.Black, fontSize = 19.sp)
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text("WORLD FOOTBALL MANAGER", color = Green, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+            Text(club.name, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text("${trainer.firstName} ${trainer.lastName}  •  Тур $week", color = Muted, fontSize = 10.sp, maxLines = 1)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("2027", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+            Text("СЕЗОН", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+        }
     }
 }
 
