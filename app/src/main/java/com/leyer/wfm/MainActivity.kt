@@ -823,7 +823,7 @@ fun MainMenu(onNewCareer: () -> Unit) {
                             Brush.verticalGradient(listOf(Color(0xFF245A3D), Color(0xFF10251B))), RoundedCornerShape(17.dp)),
                             contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Default.Stadium, null, tint = Color(0xFFB7F5CB), modifier = Modifier.size(54.dp))
+                                Icon(Icons.Default.LocationOn, null, tint = Color(0xFFB7F5CB), modifier = Modifier.size(54.dp))
                                 Spacer(Modifier.height(8.dp))
                                 Text("THE WORLD IS YOURS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 2.sp)
                                 Text("2027  •  GLOBAL FOOTBALL", color = Color(0xFFB7D9C4), fontSize = 9.sp, letterSpacing = 1.sp)
@@ -1142,7 +1142,7 @@ fun ClubHome(
             }
             Box(Modifier.size(42.dp).background(Color(0xFF20392B), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Shield, null, tint = Green, modifier = Modifier.size(23.dp))
+                Icon(Icons.Default.EmojiEvents, null, tint = Green, modifier = Modifier.size(23.dp))
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -1160,7 +1160,7 @@ fun ClubHome(
                     if (club.stadiumName.isNotBlank()) {
                         Spacer(Modifier.height(5.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Stadium, null, tint = Green, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Default.LocationOn, null, tint = Green, modifier = Modifier.size(13.dp))
                             Spacer(Modifier.width(5.dp))
                             Text(club.stadiumName, color = Color(0xFFC5D5C9), fontSize = 9.sp)
                             if (club.stadiumCapacity > 0) Text(" • ${club.stadiumCapacity} мест", color = Color(0xFFC5D5C9), fontSize = 9.sp)
