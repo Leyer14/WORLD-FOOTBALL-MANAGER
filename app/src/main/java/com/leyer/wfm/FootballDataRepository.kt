@@ -5,6 +5,9 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.GZIPInputStream
+import org.json.JSONObject
 
 /**
  * Read-only adapter for the WFM 2027 football database.
@@ -15,6 +18,47 @@ object FootballDataRepository {
     private const val DATABASE_NAME = "football_data_2027.db"
     private val lock = Any()
     @Volatile private var database: SQLiteDatabase? = null
+    @Volatile private var verifiedSquadRoot: JSONObject? = null
+    private val verifiedSquadCache = ConcurrentHashMap<String, List<CareerPlayer>>()
+    private val verifiedSquadLock = Any()
+
+    private fun loadVerifiedSquad(context: Context, clubId: String): List<CareerPlayer> {
+        verifiedSquadCache[clubId]?.let { return it }
+        val root = verifiedSquadRoot ?: synchronized(verifiedSquadLock) {
+            verifiedSquadRoot ?: runCatching {
+                GZIPInputStream(context.assets.open("verified_squads_2026_27.json.gz"))
+                    .bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+            }.getOrNull()?.also { verifiedSquadRoot = it }
+        } ?: return emptyList()
+        val club = root.optJSONObject("clubs")?.optJSONObject(clubId) ?: return emptyList()
+        val rows = club.optJSONArray("players") ?: return emptyList()
+        val clubName = club.optString("clubName", "")
+        val players = ArrayList<CareerPlayer>(rows.length())
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val name = row.optString("name", "").trim()
+            if (name.isBlank()) continue
+            val age = row.optInt("age", 23).coerceIn(16, 45)
+            val rating = row.optInt("rating", 65).coerceIn(35, 98)
+            val sourceId = row.optString("id", name)
+            players += CareerPlayer(
+                id = "ofb_$sourceId",
+                name = name,
+                position = row.optString("position", "ЦП"),
+                age = age,
+                rating = rating,
+                valueM = TransferEngine.valueFor(rating, age),
+                wageK = (rating * 2).coerceAtLeast(8),
+                contractYears = if (age <= 21) 3 else if (age <= 28) 2 else 1,
+                sourceClubId = clubId,
+                sourceClubName = clubName,
+                nationality = row.optString("nationality", "")
+            )
+        }
+        val result = players.distinctBy { it.id }
+        if (result.isNotEmpty()) verifiedSquadCache[clubId] = result
+        return result
+    }
 
     private fun open(context: Context): SQLiteDatabase? {
         database?.let { if (it.isOpen) return it }
@@ -102,6 +146,8 @@ object FootballDataRepository {
     }
 
     fun loadSquad(context: Context, clubId: String): List<CareerPlayer> {
+        // Prefer attested current-season rosters over the older game database's mixed club links.
+        loadVerifiedSquad(context, clubId).takeIf { it.isNotEmpty() }?.let { return it }
         val db = open(context) ?: return emptyList()
         // Start with the curated club_roster order, then complete gaps from players.team_id.
         // Several clubs have fewer roster rows than their actual player records in the database.
@@ -125,9 +171,9 @@ object FootballDataRepository {
             INNER JOIN players p ON p.id = s.player_id
             LEFT JOIN clubs c ON c.id = p.team_id
             ORDER BY s.source_order, s.sort_order, p.rating DESC, p.name
-            LIMIT 30
+            LIMIT 55
         """.trimIndent()
-        val result = ArrayList<CareerPlayer>(30)
+        val result = ArrayList<CareerPlayer>(55)
         db.rawQuery(sql, arrayOf(clubId, clubId, clubId)).use { cursor ->
             while (cursor.moveToNext()) result += cursor.toCareerPlayer()
         }
