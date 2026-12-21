@@ -151,7 +151,9 @@ fun WfmApp() {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
-                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week)
+                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad)
+                                    val progression = PlayerProgression.afterMatch(squad, week, trainer!!)
+                                    squad = progression.players
                                     standings = LeagueEngine.applyRound(
                                         standings,
                                         clubs.filter { it.league == selectedClub!!.league }.map { it.name },
@@ -164,6 +166,9 @@ fun WfmApp() {
                                     val b = report.awayGoals
                                     lastResult = selectedClub!!.name + " " + a + ":" + b + " " + report.opponent +
                                         " • Владение " + report.possession + "% • Удары " + report.shots + ":" + report.opponentShots
+                                    if (progression.events.isNotEmpty()) {
+                                        lastResult += " • " + progression.events.take(2).joinToString("; ")
+                                    }
                                     if (a > b) { wins++; points += 3; morale = (morale + 2).coerceAtMost(100) }
                                     else if (a == b) { draws++; points++; morale = (morale + 1).coerceAtMost(100) }
                                     else { losses++; morale = (morale - 3).coerceAtLeast(30) }
@@ -171,7 +176,8 @@ fun WfmApp() {
                                     prefs.edit().putInt("week", week).putInt("wins", wins).putInt("draws", draws)
                                         .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
                                         .putString("last_result", lastResult).putString("formation", formation)
-                                        .putString("standings", LeagueEngine.serialize(standings)).apply()
+                                        .putString("standings", LeagueEngine.serialize(standings))
+                        .putString("squad", TransferEngine.serialize(squad)).apply()
                                 })
                             "Состав" -> SquadScreen(squad)
                             "Трансферы" -> TransferScreen(
@@ -494,7 +500,11 @@ fun SquadScreen(players: List<CareerPlayer>) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(player.name, fontWeight = FontWeight.SemiBold)
-                            Text("${player.age} лет • Контракт: ${player.contractYears} г. • €${player.wageK} тыс./нед.", color = Muted, fontSize = 10.sp)
+                            Text(
+                                if (player.injuryWeeks > 0) "Травма: ещё ${player.injuryWeeks} тур. • Форма ${player.fitness}%"
+                                else "${player.age} лет • Форма ${player.fitness}% • Контракт: ${player.contractYears} г.",
+                                color = if (player.injuryWeeks > 0) Color(0xFFE57373) else Muted, fontSize = 10.sp
+                            )
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(player.rating.toString(), color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
