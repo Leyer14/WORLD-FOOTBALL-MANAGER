@@ -123,6 +123,13 @@ fun WfmApp() {
     var watchlist by remember {
         mutableStateOf(prefs.getString("scout_watchlist", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet())
     }
+    var academy by remember(selectedClub?.name) {
+        mutableStateOf(selectedClub?.let { club ->
+            AcademyEngine.deserialize(prefs.getString("academy_${club.name.hashCode()}", null))
+                .ifEmpty { AcademyEngine.initial(club) }
+        } ?: emptyList())
+    }
+    var academyMessage by remember { mutableStateOf("") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Green,
@@ -139,7 +146,10 @@ fun WfmApp() {
                     squad = TransferEngine.initialSquad(it)
                     transferMarket = TransferEngine.initialMarket()
                     transferBudgetM = it.budget
+                    academy = AcademyEngine.deserialize(prefs.getString("academy_${it.name.hashCode()}", null))
+                        .ifEmpty { AcademyEngine.initial(it) }
                     prefs.edit().putString("club_name", it.name)
+                        .putString("academy_${it.name.hashCode()}", AcademyEngine.serialize(academy))
                         .putString("standings", LeagueEngine.serialize(standings))
                         .putString("squad", TransferEngine.serialize(squad))
                         .putString("transfer_market", TransferEngine.serialize(transferMarket))
@@ -180,6 +190,30 @@ fun WfmApp() {
                         .putString("squad", TransferEngine.serialize(squad)).apply()
                                 })
                             "Состав" -> SquadScreen(squad)
+                            "Академия" -> AcademyScreen(
+                                players = academy,
+                                firstTeamSize = squad.size,
+                                message = academyMessage,
+                                onTrain = { player ->
+                                    val result = AcademyEngine.train(academy, player.id)
+                                    academy = result.first
+                                    academyMessage = result.second
+                                    prefs.edit().putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy)).apply()
+                                },
+                                onPromote = { player ->
+                                    if (squad.size < 30) {
+                                        squad = squad + AcademyEngine.promote(player)
+                                        academy = academy.filterNot { it.id == player.id }
+                                        academyMessage = "${player.name} переведён в первую команду."
+                                        prefs.edit()
+                                            .putString("squad", TransferEngine.serialize(squad))
+                                            .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
+                                            .apply()
+                                    } else {
+                                        academyMessage = "В первой команде достигнут лимит 30 игроков."
+                                    }
+                                }
+                            )
                             "Трансферы" -> TransferScreen(
                                 squad = squad,
                                 market = transferMarket,
@@ -226,7 +260,7 @@ fun WfmApp() {
                         }
                     }
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
+                        listOf("Клуб", "Состав", "Академия", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
@@ -234,6 +268,7 @@ fun WfmApp() {
                                     when(item) {
                                         "Клуб" -> Icons.Default.Home
                                         "Состав" -> Icons.Default.Groups
+                                        "Академия" -> Icons.Default.School
                                         "Трансферы" -> Icons.Default.SwapHoriz
                                         "Таблица" -> Icons.Default.EmojiEvents
                                         "Тактика" -> Icons.Default.Tune
@@ -509,6 +544,72 @@ fun SquadScreen(players: List<CareerPlayer>) {
                         Column(horizontalAlignment = Alignment.End) {
                             Text(player.rating.toString(), color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("€${player.valueM}м", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AcademyScreen(
+    players: List<AcademyPlayer>,
+    firstTeamSize: Int,
+    message: String,
+    onTrain: (AcademyPlayer) -> Unit,
+    onPromote: (AcademyPlayer) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("МОЛОДЁЖНАЯ АКАДЕМИЯ")
+        Text("Юношеский состав • ${players.size} игроков", color = Muted, fontSize = 12.sp)
+        Text("Игровые молодые таланты, созданные симулятором. Это не реальные подтверждённые футболисты.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("Игроков академии", players.size.toString(), Modifier.weight(1f))
+            StatCard("Первая команда", "$firstTeamSize/30", Modifier.weight(1f))
+        }
+        if (message.isNotBlank()) {
+            Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 7.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(players, key = { it.id }) { player ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(38.dp).background(Color(0xFF263B31), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                Text(player.position, color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(player.name, fontWeight = FontWeight.SemiBold)
+                                Text("${player.age} лет • Потенциал ${player.potential}", color = Muted, fontSize = 10.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(player.rating.toString(), color = Green, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Рейтинг", color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { (player.trainingPoints / 3f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(5.dp),
+                            color = Green, trackColor = Color(0xFF2A3933)
+                        )
+                        Text("Прогресс тренировки: ${player.trainingPoints}/3", color = Muted, fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { onTrain(player) }, modifier = Modifier.weight(1f)) {
+                                Text("ТРЕНИРОВАТЬ", color = Green, fontSize = 10.sp)
+                            }
+                            Button(
+                                onClick = { onPromote(player) },
+                                enabled = firstTeamSize < 30,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg)
+                            ) {
+                                Text("В ОСНОВУ", fontSize = 10.sp)
+                            }
                         }
                     }
                 }
