@@ -3,6 +3,16 @@ package com.leyer.wfm
 import kotlin.random.Random
 
 data class MatchEvent(val minute: Int, val description: String)
+data class MatchPlayerStat(
+    val playerId: String,
+    val name: String,
+    val position: String,
+    val rating: Double,
+    val goals: Int = 0,
+    val assists: Int = 0,
+    val shots: Int = 0,
+    val keyPasses: Int = 0
+)
 data class MatchReport(
     val homeGoals: Int,
     val awayGoals: Int,
@@ -10,7 +20,8 @@ data class MatchReport(
     val possession: Int,
     val shots: Int,
     val opponentShots: Int,
-    val events: List<MatchEvent>
+    val events: List<MatchEvent>,
+    val playerStats: List<MatchPlayerStat> = emptyList()
 )
 
 object CareerEngine {
@@ -74,19 +85,72 @@ object CareerEngine {
         val awayShots = (7 - diff / 4 + pressingRisk +
             (if (mentality == "Оборонительный") -1 else 0) + random.nextInt(0, 8)).coerceIn(2, 26)
         val events = mutableListOf<MatchEvent>()
+        val starters = available
+        val statGoals = mutableMapOf<String, Int>()
+        val statAssists = mutableMapOf<String, Int>()
+        val statShots = mutableMapOf<String, Int>()
+        val statKeyPasses = mutableMapOf<String, Int>()
+        val ratings = starters.associate { player ->
+            player.id to (6.0 + (player.fitness - 80) / 100.0 + random.nextDouble(-0.25, 0.36))
+        }.toMutableMap()
+        fun chooseScorer(): CareerPlayer? {
+            if (starters.isEmpty()) return null
+            val attacking = starters.filter { it.position in setOf("НП", "АП", "ЛВ", "ПВ") }
+            val midfield = starters.filter { it.position in setOf("ЦП", "ОП") }
+            val pool = attacking.ifEmpty { midfield.ifEmpty { starters } }
+            return pool[random.nextInt(pool.size)]
+        }
+        fun recordGoal(minute: Int, sideHome: Boolean, ordinal: Int) {
+            if (!sideHome) {
+                events += MatchEvent(minute, "⚽ Гол $ordinal — $opponent")
+                return
+            }
+            val scorer = chooseScorer()
+            if (scorer == null) {
+                events += MatchEvent(minute, "⚽ Гол $ordinal — ${club.name}")
+                return
+            }
+            statGoals[scorer.id] = (statGoals[scorer.id] ?: 0) + 1
+            ratings[scorer.id] = (ratings[scorer.id] ?: 6.0) + 1.0
+            val assistPool = starters.filter { it.id != scorer.id && it.position in setOf("АП", "ЦП", "ЛВ", "ПВ", "НП") }
+            val assister = if (assistPool.isNotEmpty() && random.nextInt(100) < 72) assistPool[random.nextInt(assistPool.size)] else null
+            if (assister != null) {
+                statAssists[assister.id] = (statAssists[assister.id] ?: 0) + 1
+                statKeyPasses[assister.id] = (statKeyPasses[assister.id] ?: 0) + 1
+                ratings[assister.id] = (ratings[assister.id] ?: 6.0) + 0.45
+            }
+            events += MatchEvent(minute, "⚽ Гол $ordinal — ${scorer.name}${assister?.let { " (пас: ${it.name})" } ?: ""}")
+        }
+        starters.forEach { player ->
+            val baseShots = if (player.position in setOf("НП", "ЛВ", "ПВ", "АП")) 1 else 0
+            if (baseShots > 0) {
+                statShots[player.id] = baseShots + if (random.nextInt(100) < 28) 1 else 0
+                statKeyPasses[player.id] = random.nextInt(0, 2)
+            }
+        }
         val goalMinutes = (1..(homeGoals + awayGoals)).map { random.nextInt(4, 89) }.sorted()
         var homeScored = 0
         var awayScored = 0
-        goalMinutes.forEachIndexed { index, minute ->
+        goalMinutes.forEach { minute ->
             val home = if (homeScored == homeGoals) false else if (awayScored == awayGoals) true else random.nextBoolean()
-            if (home) { homeScored++; events += MatchEvent(minute, "⚽ Гол $homeScored — ${club.name}") }
-            else { awayScored++; events += MatchEvent(minute, "⚽ Гол $awayScored — $opponent") }
+            if (home) { homeScored++; recordGoal(minute, true, homeScored) }
+            else { awayScored++; recordGoal(minute, false, awayScored) }
         }
         if (pressing == "Высокий" && random.nextInt(100) < 20) events += MatchEvent(random.nextInt(12, 78), "⚡ Высокий прессинг вынудил соперника ошибиться")
         if (tempo == "Высокий" && random.nextInt(100) < 18) events += MatchEvent(random.nextInt(20, 82), "💨 Быстрая атака")
         if (random.nextInt(100) < 24) events += MatchEvent(random.nextInt(15, 86), "🟨 Жёлтая карточка")
         if (random.nextInt(100) < 7) events += MatchEvent(random.nextInt(20, 84), "🔴 Удаление")
         events += MatchEvent(90, "Матч завершён • Владение $possession% • Удары $shots:$awayShots")
-        return MatchReport(homeGoals, awayGoals, opponent, possession, shots, awayShots, events.sortedBy { it.minute })
+        val playerStats = starters.map { player ->
+            val ratingValue = ((ratings[player.id] ?: 6.0) +
+                (if (player.position == "ВР" && awayGoals == 0) 0.8 else 0.0) +
+                (if (player.position in setOf("ЦЗ", "ЛЗ", "ПЗ") && awayGoals <= 1) 0.35 else 0.0) -
+                (if (player.position == "ВР" && awayGoals >= 3) 0.7 else 0.0)).coerceIn(4.0, 10.0)
+            MatchPlayerStat(player.id, player.name, player.position,
+                kotlin.math.round(ratingValue * 10.0) / 10.0,
+                statGoals[player.id] ?: 0, statAssists[player.id] ?: 0,
+                statShots[player.id] ?: 0, statKeyPasses[player.id] ?: 0)
+        }.sortedByDescending { it.rating }
+        return MatchReport(homeGoals, awayGoals, opponent, possession, shots, awayShots, events.sortedBy { it.minute }, playerStats)
     }
 }
