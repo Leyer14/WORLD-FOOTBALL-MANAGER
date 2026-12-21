@@ -248,6 +248,22 @@ fun WfmApp() {
             // club loader failed and selected fallback clubs. Replace only that untouched
             // synthetic starting squad; keep careers containing real/transferred players.
             val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, club.id) }
+            val promotedYouth = prefs.getString("academy_promoted_${club.id}", "").orEmpty()
+                .split(";").filter { it.isNotBlank() }.toSet()
+            val databaseAcademy = withContext(Dispatchers.IO) {
+                FootballDataRepository.loadAcademy(context, club.id, promotedYouth)
+            }
+            val savedAcademy = AcademyEngine.deserialize(prefs.getString("academy_${club.name.hashCode()}", null))
+                .filter { it.isDatabasePlayer }.associateBy { it.id }
+            academy = databaseAcademy.map { youth ->
+                savedAcademy[youth.id]?.copy(
+                    age = youth.age, position = youth.position, sourceClubId = youth.sourceClubId,
+                    sourceClubName = youth.sourceClubName, nationality = youth.nationality,
+                    photoUrl = youth.photoUrl, birthDate = youth.birthDate, foot = youth.foot,
+                    heightCm = youth.heightCm, isDatabasePlayer = true
+                ) ?: youth
+            }
+            prefs.edit().putString("academy_${club.name.hashCode()}", AcademyEngine.serialize(academy)).apply()
             val completedSquad = mergeRealSquad(savedPlayers, realSquad)
             if (realSquad.isNotEmpty() && completedSquad.map { it.id } != savedPlayers.map { it.id }) {
                 squad = completedSquad
@@ -324,6 +340,22 @@ fun WfmApp() {
                         val realMarket = withContext(Dispatchers.IO) { FootballDataRepository.loadMarket(context, chosenClub.id) }
                         if (selectedClub?.id != chosenClub.id) return@launch
                         squad = mergeRealSquad(emptyList(), realSquad).ifEmpty { TransferEngine.initialSquad(chosenClub) }
+                        val promotedYouth = prefs.getString("academy_promoted_${chosenClub.id}", "").orEmpty()
+                            .split(";").filter { it.isNotBlank() }.toSet()
+                        val databaseAcademy = withContext(Dispatchers.IO) {
+                            FootballDataRepository.loadAcademy(context, chosenClub.id, promotedYouth)
+                        }
+                        val savedAcademy = AcademyEngine.deserialize(
+                            prefs.getString("academy_${chosenClub.name.hashCode()}", null)
+                        ).filter { it.isDatabasePlayer }.associateBy { it.id }
+                        academy = databaseAcademy.map { youth ->
+                            savedAcademy[youth.id]?.copy(
+                                age = youth.age, position = youth.position, sourceClubId = youth.sourceClubId,
+                                sourceClubName = youth.sourceClubName, nationality = youth.nationality,
+                                photoUrl = youth.photoUrl, birthDate = youth.birthDate, foot = youth.foot,
+                                heightCm = youth.heightCm, isDatabasePlayer = true
+                            ) ?: youth
+                        }
                         startingEleven = squad.take(11).map { player -> player.id }.toSet()
                         slotAssignments = FormationEngine.defaultAssignments(squad, formation)
                         transferMarket = TransferEngine.initialMarket(realMarket)
@@ -502,6 +534,10 @@ fun WfmApp() {
                                     if (squad.size < 30) {
                                         squad = squad + AcademyEngine.promote(player)
                                         academy = academy.filterNot { it.id == player.id }
+                                        val promotedKey = "academy_promoted_${selectedClub!!.id}"
+                                        val promotedIds = prefs.getString(promotedKey, "").orEmpty()
+                                            .split(";").filter { it.isNotBlank() }.toMutableSet().apply { add(player.id) }
+                                        prefs.edit().putString(promotedKey, promotedIds.joinToString(";")).apply()
                                         academyMessage = "${player.name} переведён в первую команду."
                                         prefs.edit()
                                             .putString("squad", TransferEngine.serialize(squad))
@@ -1259,7 +1295,7 @@ fun AcademyScreen(
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         SectionTitle("МОЛОДЁЖНАЯ АКАДЕМИЯ")
         Text("Юношеский состав • ${players.size} игроков", color = Muted, fontSize = 12.sp)
-        Text("Игровые молодые таланты, созданные симулятором. Это не реальные подтверждённые футболисты.", color = Muted, fontSize = 10.sp)
+        Text("Реальные игроки 15–18 лет из встроенной базы клубных заявок. Потенциал — игровая оценка WFM.", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatCard("Игроков академии", players.size.toString(), Modifier.weight(1f))
@@ -1280,7 +1316,7 @@ fun AcademyScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(player.name, fontWeight = FontWeight.SemiBold)
-                                Text("${player.age} лет • Потенциал ${player.potential}", color = Muted, fontSize = 10.sp)
+                                Text("${player.age} лет • Оценочный потенциал ${player.potential}", color = Muted, fontSize = 10.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(player.rating.toString(), color = Green, fontSize = 19.sp, fontWeight = FontWeight.Bold)
