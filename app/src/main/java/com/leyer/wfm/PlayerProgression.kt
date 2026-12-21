@@ -47,4 +47,20 @@ object PlayerProgression {
         }
         return PlayerProgressReport(updated, events)
     }
+
+    fun endSeason(players: List<CareerPlayer>): PlayerProgressReport {
+        val events = mutableListOf<String>()
+        val updated = players.map { player ->
+            val remaining = (player.contractYears - 1).coerceAtLeast(0)
+            if (player.contractYears == 1) events += "Контракт ${player.name} завершился — требуется новое соглашение."
+            else if (player.contractYears == 2) events += "У ${player.name} остался 1 год контракта."
+            player.copy(
+                age = player.age + 1,
+                contractYears = remaining,
+                fitness = 100,
+                injuryWeeks = 0
+            )
+        }
+        return PlayerProgressReport(updated, events)
+    }
 }
