@@ -1270,8 +1270,11 @@ fun CupScreen(cups: List<CupState>, season: Int, onPlayRound: (String) -> Unit) 
                             }
                             Text("$stage • Осталось команд: ${cup.teams.size}", color = Muted, fontSize = 11.sp)
                             Text("Следующие пары:", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            cup.teams.chunked(2).forEach { pair ->
+                            cup.teams.chunked(2).take(8).forEach { pair ->
                                 if (pair.size == 2) Text("${pair[0]} — ${pair[1]}", color = Muted, fontSize = 11.sp)
+                            }
+                            if (cup.teams.size > 16) {
+                                Text("И ещё ${cup.teams.size / 2 - 8} пар в этом раунде", color = Muted, fontSize = 10.sp)
                             }
                             Spacer(Modifier.height(8.dp))
                             Button(
