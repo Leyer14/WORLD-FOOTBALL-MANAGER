@@ -66,16 +66,17 @@ private fun saveTrainer(context: Context, t: Trainer) {
 
 private val clubs: List<Club> get() = ClubDatabase.clubs
 
-private fun mergeRealSquad(existing: List<CareerPlayer>, databasePlayers: List<CareerPlayer>): List<CareerPlayer> {
-    if (databasePlayers.isEmpty()) return existing.distinctBy { it.id }.take(55)
+private fun mergeRealSquad(existing: List<CareerPlayer>, databasePlayers: List<CareerPlayer>, excludedIds: Set<String> = emptySet()): List<CareerPlayer> {
+    val filteredDatabase = databasePlayers.filterNot { it.id in excludedIds }
+    if (filteredDatabase.isEmpty()) return existing.distinctBy { it.id }.take(55)
     // Replace the previous database snapshot completely; preserve only genuine incoming signings.
-    val currentClubId = databasePlayers.firstOrNull()?.sourceClubId.orEmpty()
+    val currentClubId = filteredDatabase.firstOrNull()?.sourceClubId.orEmpty()
     val incomingPlayers = existing.filter {
         it.id.startsWith("academy_") ||
             (!it.id.startsWith("s_") && it.sourceClubId.isNotBlank() &&
                 currentClubId.isNotBlank() && it.sourceClubId != currentClubId)
     }
-    return (databasePlayers + incomingPlayers).distinctBy { it.id }.take(55)
+    return (filteredDatabase + incomingPlayers).distinctBy { it.id }.take(55)
 }
 
 private fun simulateBackgroundLeagues(clubList: List<Club>, active: Set<String>, season: Int): String {
@@ -265,7 +266,9 @@ fun WfmApp() {
                 ) ?: youth
             }
             prefs.edit().putString("academy_${club.name.hashCode()}", AcademyEngine.serialize(academy)).apply()
-            val completedSquad = mergeRealSquad(savedPlayers, realSquad)
+            val releasedPlayers = prefs.getString("released_players_${club.id}", "").orEmpty()
+                .split(";").filter { it.isNotBlank() }.toSet()
+            val completedSquad = mergeRealSquad(savedPlayers, realSquad, releasedPlayers)
             if (realSquad.isNotEmpty() && completedSquad.map { it.id } != savedPlayers.map { it.id }) {
                 squad = completedSquad
                 val validIds = squad.map { it.id }.toSet()
@@ -340,7 +343,9 @@ fun WfmApp() {
                         val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, chosenClub.id) }
                         val realMarket = withContext(Dispatchers.IO) { FootballDataRepository.loadMarket(context, chosenClub.id) }
                         if (selectedClub?.id != chosenClub.id) return@launch
-                        squad = mergeRealSquad(emptyList(), realSquad).ifEmpty { TransferEngine.initialSquad(chosenClub) }
+                        val releasedPlayers = prefs.getString("released_players_${chosenClub.id}", "").orEmpty()
+                            .split(";").filter { it.isNotBlank() }.toSet()
+                        squad = mergeRealSquad(emptyList(), realSquad, releasedPlayers).ifEmpty { TransferEngine.initialSquad(chosenClub) }
                         val promotedYouth = prefs.getString("academy_promoted_${chosenClub.id}", "").orEmpty()
                             .split(";").filter { it.isNotBlank() }.toSet()
                         val databaseAcademy = withContext(Dispatchers.IO) {
@@ -471,6 +476,10 @@ fun WfmApp() {
                                         if (expiredContracts.isNotEmpty()) {
                                             val freeAgents = expiredContracts.map { it.copy(sourceClubId = "", sourceClubName = "", contractYears = 0) }
                                             transferMarket = (transferMarket + freeAgents).distinctBy { it.id }
+                                            val releasedKey = "released_players_${selectedClub!!.id}"
+                                            val releasedIds = prefs.getString(releasedKey, "").orEmpty().split(";")
+                                                .filter { it.isNotBlank() }.toMutableSet().apply { addAll(expiredContracts.map { it.id }) }
+                                            prefs.edit().putString(releasedKey, releasedIds.joinToString(";")).apply()
                                             val validIds = squad.map { it.id }.toSet()
                                             startingEleven = (startingEleven.intersect(validIds) +
                                                 squad.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.map { it.id })
@@ -595,7 +604,15 @@ fun WfmApp() {
                                     val canSign = transferBudgetM >= agreedFeeM && squad.size < 30 &&
                                         wageBillK + player.wageK <= wageLimitK
                                     if (canSign) {
-                                        squad = squad + player
+                                        val signedPlayer = player.copy(
+                                            sourceClubId = player.sourceClubId.ifBlank { "free_agent" },
+                                            sourceClubName = player.sourceClubName.ifBlank { "Свободный агент" }
+                                        )
+                                        squad = squad + signedPlayer
+                                        val releasedKey = "released_players_${selectedClub!!.id}"
+                                        val releasedIds = prefs.getString(releasedKey, "").orEmpty().split(";")
+                                            .filter { it.isNotBlank() }.toMutableSet().apply { remove(player.id) }
+                                        prefs.edit().putString(releasedKey, releasedIds.joinToString(";")).apply()
                                         transferMarket = transferMarket.filterNot { it.id == player.id }
                                         transferBudgetM -= agreedFeeM
                                         prefs.edit().putString("squad", TransferEngine.serialize(squad))
