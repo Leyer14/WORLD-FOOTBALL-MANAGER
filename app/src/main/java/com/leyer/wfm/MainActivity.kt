@@ -623,6 +623,7 @@ fun TransferScreen(
 ) {
     var selected by remember { mutableStateOf("Рынок") }
     var message by remember { mutableStateOf("") }
+    var scoutQuery by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         SectionTitle("ТРАНСФЕРНЫЙ ЦЕНТР")
         Spacer(Modifier.height(8.dp))
@@ -632,11 +633,15 @@ fun TransferScreen(
             StatCard("Зарплаты", "€${wageBillK}к", Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected == "Рынок", { selected = "Рынок" }, label = { Text("Рынок (${market.size})") })
-            FilterChip(selected == "Состав", { selected = "Состав" }, label = { Text("Продажа (${squad.size})") })
-            FilterChip(selected == "Скаутинг", { selected = "Скаутинг" }, label = { Text("Скаутинг") })
-            FilterChip(selected == "Наблюдение", { selected = "Наблюдение" }, label = { Text("Наблюдение (${watchlist.size})") })
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected == "Рынок", { selected = "Рынок" }, label = { Text("Рынок (${market.size})") })
+                FilterChip(selected == "Состав", { selected = "Состав" }, label = { Text("Продажа (${squad.size})") })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected == "Скаутинг", { selected = "Скаутинг" }, label = { Text("Скаутинг") })
+                FilterChip(selected == "Наблюдение", { selected = "Наблюдение" }, label = { Text("Наблюдение (${watchlist.size})") })
+            }
         }
         if (message.isNotBlank()) {
             Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
