@@ -102,6 +102,7 @@ fun WfmApp() {
     var losses by remember { mutableIntStateOf(prefs.getInt("losses", 0)) }
     var points by remember { mutableIntStateOf(prefs.getInt("points", 0)) }
     var lastResult by remember { mutableStateOf(prefs.getString("last_result", "Сезон ещё не начат") ?: "Сезон ещё не начат") }
+    var lastMatchEvents by remember { mutableStateOf(prefs.getString("last_match_events", "").orEmpty().split("||").filter { it.isNotBlank() }) }
     var formation by remember { mutableStateOf(prefs.getString("formation", "4-3-3") ?: "4-3-3") }
     var morale by remember { mutableIntStateOf(prefs.getInt("morale", 82)) }
     var standings by remember {
@@ -171,10 +172,11 @@ fun WfmApp() {
                     Header(selectedClub!!, week, trainer!!)
                     Box(Modifier.weight(1f)) {
                         when (tab) {
-                            "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
+                            "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, lastMatchEvents,
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
                                     val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season)
+                                    lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" }
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
                                         redCard = report.events.any { it.description.contains("🔴") }
@@ -226,7 +228,7 @@ fun WfmApp() {
                                     }
                                     prefs.edit().putInt("week", week).putInt("season", season).putInt("wins", wins).putInt("draws", draws)
                                         .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
-                                        .putString("last_result", lastResult).putString("formation", formation)
+                                        .putString("last_result", lastResult).putString("last_match_events", lastMatchEvents.joinToString("||")).putString("formation", formation)
                                         .putString("standings", LeagueEngine.serialize(standings))
                                         .putString("squad", TransferEngine.serialize(squad))
                                         .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups))
@@ -543,7 +545,7 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int, trainerName: String, onPlay: () -> Unit) {
+fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int, matchEvents: List<String>, trainerName: String, onPlay: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         SectionTitle("ОБЗОР КЛУБА")
         Spacer(Modifier.height(12.dp))
@@ -572,6 +574,20 @@ fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth()) {
             Text(result, Modifier.padding(16.dp), color = Color.White)
+        }
+        if (matchEvents.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("ХРОНОЛОГИЯ ПОСЛЕДНЕГО МАТЧА")
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    matchEvents.take(12).forEach { event ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(event.substringBefore(" •"), color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(38.dp))
+                            Text(event.substringAfter(" •", event), color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
         }
         Spacer(Modifier.weight(1f))
         Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(54.dp),
