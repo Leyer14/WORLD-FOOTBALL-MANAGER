@@ -34,6 +34,24 @@ object AcademyEngine {
         }.distinctBy { it.name }
     }
 
+    fun intake(club: Club, season: Int, existing: List<AcademyPlayer>): List<AcademyPlayer> {
+        val random = Random(club.name.hashCode().toLong() xor season.toLong() * 99991L)
+        val usedNames = existing.map { it.name }.toSet()
+        return (0 until 3).map { index ->
+            val age = random.nextInt(15, 18)
+            val rating = random.nextInt(40, 56)
+            val name = "${firstNames[random.nextInt(firstNames.size)]} ${lastNames[random.nextInt(lastNames.size)]}"
+            AcademyPlayer(
+                id = "intake_${club.name.hashCode()}_${season}_$index",
+                name = name,
+                position = positions[random.nextInt(positions.size)],
+                age = age,
+                rating = rating,
+                potential = (rating + random.nextInt(20, 38)).coerceAtMost(93)
+            )
+        }.filter { it.name !in usedNames }
+    }
+
     fun train(players: List<AcademyPlayer>, id: String): Pair<List<AcademyPlayer>, String> {
         var event = "Тренировка завершена."
         val updated = players.map { player ->
