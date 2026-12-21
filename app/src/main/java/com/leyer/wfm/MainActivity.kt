@@ -1261,6 +1261,8 @@ fun CupScreen(cups: List<CupState>, season: Int, onPlayRound: (String) -> Unit) 
                             Text("ПОБЕДИТЕЛЬ: ${cup.champion}", color = Green, fontWeight = FontWeight.Bold)
                         } else {
                             val stage = when (cup.teams.size) {
+                                in 33..64 -> "1/32 финала"
+                                in 17..32 -> "1/16 финала"
                                 in 9..16 -> "1/8 финала"
                                 in 5..8 -> "1/4 финала"
                                 in 3..4 -> "1/2 финала"
