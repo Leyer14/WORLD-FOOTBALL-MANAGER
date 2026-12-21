@@ -53,30 +53,7 @@ private fun saveTrainer(context: Context, t: Trainer) {
         .putString("trainer_archetype", t.archetype).apply()
 }
 
-private val clubs = listOf(
-    Club("Manchester City", "Англия", "Premier League", 91, 180),
-    Club("Liverpool", "Англия", "Premier League", 89, 125),
-    Club("Arsenal", "Англия", "Premier League", 88, 110),
-    Club("Real Madrid", "Испания", "La Liga", 92, 200),
-    Club("Barcelona", "Испания", "La Liga", 88, 95),
-    Club("Atlético Madrid", "Испания", "La Liga", 86, 75),
-    Club("Inter", "Италия", "Serie A", 88, 90),
-    Club("AC Milan", "Италия", "Serie A", 85, 65),
-    Club("Juventus", "Италия", "Serie A", 85, 80),
-    Club("Bayern München", "Германия", "Bundesliga", 90, 150),
-    Club("Borussia Dortmund", "Германия", "Bundesliga", 85, 70),
-    Club("Paris Saint-Germain", "Франция", "Ligue 1", 89, 160),
-    Club("Ajax", "Нидерланды", "Eredivisie", 81, 35),
-    Club("PSV", "Нидерланды", "Eredivisie", 82, 40),
-    Club("Zenit", "Россия", "РПЛ", 79, 45),
-    Club("Краснодар", "Россия", "РПЛ", 77, 30),
-    Club("Шахтёр", "Украина", "УПЛ", 77, 28),
-    Club("Динамо Киев", "Украина", "УПЛ", 75, 22),
-    Club("LA Galaxy", "США", "MLS", 76, 35),
-    Club("Inter Miami", "США", "MLS", 82, 55),
-    Club("Flamengo", "Бразилия", "Brasileirão", 83, 55),
-    Club("Palmeiras", "Бразилия", "Brasileirão", 84, 60)
-)
+private val clubs = ClubDatabase.clubs
 
 private val samplePlayers = listOf(
     Player("Вратарь", "ВР", 27, 78), Player("Правый защитник", "ПЗ", 25, 80),
@@ -111,6 +88,11 @@ fun WfmApp() {
     var lastResult by remember { mutableStateOf(prefs.getString("last_result", "Сезон ещё не начат") ?: "Сезон ещё не начат") }
     var formation by remember { mutableStateOf(prefs.getString("formation", "4-3-3") ?: "4-3-3") }
     var morale by remember { mutableIntStateOf(prefs.getInt("morale", 82)) }
+    var standings by remember {
+        mutableStateOf(LeagueEngine.deserialize(prefs.getString("standings", null)).ifEmpty {
+            selectedClub?.let { LeagueEngine.initial(clubs.filter { c -> c.league == it.league }.map { c -> c.name }) } ?: emptyList()
+        })
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Green,
@@ -122,7 +104,9 @@ fun WfmApp() {
                     saveTrainer(context, created)
                     trainer = created
                 }
-                selectedClub == null -> ClubPicker(onSelect = { selectedClub = it; prefs.edit().putString("club_name", it.name).apply() })
+                selectedClub == null -> ClubPicker(onSelect = { selectedClub = it
+                    standings = LeagueEngine.initial(clubs.filter { c -> c.league == it.league }.map { c -> c.name })
+                    prefs.edit().putString("club_name", it.name).putString("standings", LeagueEngine.serialize(standings)).apply() })
                 else -> Column(Modifier.fillMaxSize()) {
                     Header(selectedClub!!, week, trainer!!)
                     Box(Modifier.weight(1f)) {
@@ -131,6 +115,14 @@ fun WfmApp() {
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
                                     val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week)
+                                    standings = LeagueEngine.applyRound(
+                                        standings,
+                                        clubs.filter { it.league == selectedClub!!.league }.map { it.name },
+                                        week,
+                                        selectedClub!!.name,
+                                        report.homeGoals,
+                                        report.awayGoals
+                                    )
                                     val a = report.homeGoals
                                     val b = report.awayGoals
                                     lastResult = selectedClub!!.name + " " + a + ":" + b + " " + report.opponent +
@@ -141,9 +133,11 @@ fun WfmApp() {
                                     week++
                                     prefs.edit().putInt("week", week).putInt("wins", wins).putInt("draws", draws)
                                         .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
-                                        .putString("last_result", lastResult).putString("formation", formation).apply()
+                                        .putString("last_result", lastResult).putString("formation", formation)
+                                        .putString("standings", LeagueEngine.serialize(standings)).apply()
                                 })
                             "Состав" -> SquadScreen()
+                            "Таблица" -> LeagueScreen(selectedClub!!, standings, week)
                             "Тактика" -> TacticsScreen(formation, { formation = it })
                             "Финансы" -> FinanceScreen(selectedClub!!)
                             "Тренер" -> TrainerProfileScreen(trainer!!, onChange = {
@@ -156,7 +150,7 @@ fun WfmApp() {
                         }
                     }
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Тактика", "Финансы", "Тренер").forEach { item ->
+                        listOf("Клуб", "Состав", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
@@ -164,6 +158,7 @@ fun WfmApp() {
                                     when(item) {
                                         "Клуб" -> Icons.Default.Home
                                         "Состав" -> Icons.Default.Groups
+                                        "Таблица" -> Icons.Default.EmojiEvents
                                         "Тактика" -> Icons.Default.Tune
                                         "Финансы" -> Icons.Default.AccountBalanceWallet
                                         else -> Icons.Default.Person
@@ -470,5 +465,58 @@ fun FinanceScreen(club: Club) {
         StatCard("Доходы от спонсоров", "€18 млн / сезон", Modifier.fillMaxWidth())
         Spacer(Modifier.height(18.dp))
         Text("Финансовые показатели демонстрационные. Управление трансферами и контрактами появится в следующих версиях.", color = Muted, fontSize = 12.sp)
+    }
+}
+
+
+@Composable
+fun LeagueScreen(club: Club, standings: List<StandingRow>, week: Int) {
+    val teams = ClubDatabase.clubs.filter { it.league == club.league }.map { it.name }
+    val nextOpponent = LeagueEngine.opponentFor(club, week)
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("ЧЕМПИОНАТ • ${club.league.uppercase()}")
+        Spacer(Modifier.height(8.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("Тур ${(week - 1).coerceAtLeast(0)} из ${(teams.size - 1) * 2}", color = Green, fontWeight = FontWeight.Bold)
+                Text("Следующий соперник: $nextOpponent", color = Color.White, fontSize = 14.sp)
+                Text("Участников: ${teams.size} • Формат: два круга", color = Muted, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("#", Modifier.width(24.dp), color = Muted, fontSize = 10.sp)
+            Text("КЛУБ", Modifier.weight(1f), color = Muted, fontSize = 10.sp)
+            Text("И", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
+            Text("В", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
+            Text("Н", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
+            Text("П", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
+            Text("РМ", Modifier.width(30.dp), color = Muted, fontSize = 10.sp)
+            Text("О", Modifier.width(24.dp), color = Green, fontSize = 10.sp)
+        }
+        Divider(color = Color(0xFF2A3933))
+        val table = standings.ifEmpty { LeagueEngine.initial(teams) }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            items(table) { row ->
+                val isUser = row.team == club.name
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(if (isUser) Color(0xFF20372B) else Panel, RoundedCornerShape(7.dp))
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text((table.indexOf(row) + 1).toString(), Modifier.width(24.dp), color = if (isUser) Green else Muted, fontSize = 11.sp)
+                    Text(row.team, Modifier.weight(1f), color = if (isUser) Green else Color.White, fontSize = 11.sp, maxLines = 1)
+                    Text(row.played.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
+                    Text(row.wins.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
+                    Text(row.draws.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
+                    Text(row.losses.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
+                    Text(if (row.played == 0) "0" else "${if (row.goalDifference > 0) "+" else ""}${row.goalDifference}", Modifier.width(30.dp), color = Muted, fontSize = 11.sp)
+                    Text(row.points.toString(), Modifier.width(24.dp), color = Green, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Таблица рассчитывается игровым симулятором. Названия участников взяты из открытых календарей лиг; игровые рейтинги и результаты симуляции не являются официальной статистикой.", color = Muted, fontSize = 10.sp)
     }
 }
