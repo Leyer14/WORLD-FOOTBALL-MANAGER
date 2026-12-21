@@ -105,6 +105,7 @@ fun WfmApp() {
     var points by remember { mutableIntStateOf(prefs.getInt("points", 0)) }
     var lastResult by remember { mutableStateOf(prefs.getString("last_result", "Сезон ещё не начат") ?: "Сезон ещё не начат") }
     var lastMatchEvents by remember { mutableStateOf(prefs.getString("last_match_events", "").orEmpty().split("||").filter { it.isNotBlank() }) }
+    var playerSeasonStats by remember(selectedClub?.name, season) { mutableStateOf(PlayerSeasonStats.deserialize(prefs.getString("player_stats_${selectedClub?.name?.hashCode()}_$season", null))) }
     var formation by remember { mutableStateOf(prefs.getString("formation", "4-3-3") ?: "4-3-3") }
     var mentality by remember { mutableStateOf(prefs.getString("mentality", "Сбалансированная") ?: "Сбалансированная") }
     var pressing by remember { mutableStateOf(prefs.getString("pressing", "Средний") ?: "Средний") }
@@ -196,6 +197,7 @@ fun WfmApp() {
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
                                     val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven, mentality, pressing, tempo, slotAssignments)
+                                    playerSeasonStats = PlayerSeasonStats.record(playerSeasonStats, report.playerStats)
                                     lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" } +
                                         listOf("ОЦЕНКИ ИГРОКОВ") + report.playerStats.map { stat ->
                                             "${stat.rating} • ${stat.name} (${stat.position}) • Г: ${stat.goals} • П: ${stat.assists} • У: ${stat.shots}"
@@ -262,7 +264,8 @@ fun WfmApp() {
                                         .putString("squad", TransferEngine.serialize(squad))
                                         .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups))
                                         .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
-                                        .putString("season_history", seasonHistory.joinToString("||")).apply()
+                                        .putString("season_history", seasonHistory.joinToString("||"))
+                                        .putString("player_stats_${selectedClub!!.name.hashCode()}_$season", PlayerSeasonStats.serialize(playerSeasonStats)).apply()
                                 })
                             "Состав" -> SquadScreen(
                                 players = squad,
@@ -373,6 +376,7 @@ fun WfmApp() {
                                 onTempo = { tempo = it; prefs.edit().putString("tempo", it).apply() }
                             )
                             "Финансы" -> FinanceScreen(selectedClub!!, transferBudgetM, wageBillK, wageLimitK, squad.size)
+                            "Статистика" -> PlayerSeasonStatsScreen(playerSeasonStats, season)
                             "Тренер" -> TrainerProfileScreen(trainer!!, onChange = {
                                 context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE).edit().clear().apply()
                                 trainer = null
@@ -383,7 +387,7 @@ fun WfmApp() {
                         }
                     }
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Академия", "Кубки", "История", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
+                        listOf("Клуб", "Состав", "Академия", "Кубки", "История", "Трансферы", "Таблица", "Тактика", "Статистика", "Финансы", "Тренер").forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
@@ -398,6 +402,7 @@ fun WfmApp() {
                                         "Таблица" -> Icons.Default.EmojiEvents
                                         "Тактика" -> Icons.Default.Tune
                                         "Финансы" -> Icons.Default.AccountBalanceWallet
+                                        "Статистика" -> Icons.Default.BarChart
                                         else -> Icons.Default.Person
                                     }, contentDescription = item
                                 ) },
@@ -1157,6 +1162,48 @@ fun TransferScreen(
                                     message = "${player.name} продан."
                                 }) { Text("ПРОДАТЬ", color = Green) }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayerSeasonStatsScreen(stats: List<PlayerSeasonStat>, season: Int) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("СТАТИСТИКА ФУТБОЛИСТОВ")
+        Text("Сезон $season • Матчи первой команды", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        if (stats.isEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Text("Статистика появится после первого сыгранного матча.", color = Muted, modifier = Modifier.padding(16.dp))
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("ИГРОК", color = Muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                Text("М", color = Muted, fontSize = 9.sp)
+                Text("Г", color = Muted, fontSize = 9.sp)
+                Text("П", color = Muted, fontSize = 9.sp)
+                Text("СР.ОЦ.", color = Muted, fontSize = 9.sp)
+            }
+            Spacer(Modifier.height(5.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(stats, key = { it.playerId }) { player ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(10.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(11.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    Text(player.position, color = Muted, fontSize = 9.sp)
+                                }
+                                Text(player.appearances.toString(), color = Color.White, modifier = Modifier.width(28.dp), fontSize = 11.sp)
+                                Text(player.goals.toString(), color = Green, modifier = Modifier.width(24.dp), fontSize = 11.sp)
+                                Text(player.assists.toString(), color = Green, modifier = Modifier.width(24.dp), fontSize = 11.sp)
+                                Text(if (player.appearances == 0) "—" else String.format(java.util.Locale.US, "%.1f", player.averageRating), color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp), fontSize = 11.sp)
+                            }
+                            Text("Удары: ${player.shots} • Ключевые передачи: ${player.keyPasses}", color = Muted, fontSize = 9.sp)
                         }
                     }
                 }
