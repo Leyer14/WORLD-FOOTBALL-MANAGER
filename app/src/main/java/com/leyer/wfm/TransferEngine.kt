@@ -84,6 +84,14 @@ object TransferEngine {
         }.distinctBy { it.name }
     }
 
+    fun isTransferWindowOpen(round: Int, seasonRounds: Int): Boolean {
+        val total = seasonRounds.coerceAtLeast(1)
+        val summerEnd = minOf(4, total)
+        val winterStart = (total / 2 - 1).coerceAtLeast(1)
+        val winterEnd = (total / 2 + 3).coerceAtMost(total)
+        return round in 1..summerEnd || round in winterStart..winterEnd
+    }
+
     fun negotiate(player: CareerPlayer, feeM: Int, wageK: Int, years: Int): TransferNegotiationResult {
         val fee = feeM.coerceAtLeast(0)
         val wage = wageK.coerceAtLeast(0)
