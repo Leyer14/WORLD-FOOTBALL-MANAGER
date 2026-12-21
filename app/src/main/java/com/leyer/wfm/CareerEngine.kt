@@ -38,6 +38,16 @@ data class MatchReport(
 
 object CareerEngine {
 
+    private fun sampleGoals(expected: Double, random: Random): Int {
+        val threshold = kotlin.math.exp(-expected.coerceIn(0.15, 3.4))
+        var product = 1.0
+        var count = 0
+        do {
+            count++
+            product *= random.nextDouble().coerceAtLeast(0.000001)
+        } while (product > threshold && count < 9)
+        return (count - 1).coerceIn(0, 7)
+    }
 
     fun play(
         club: Club, formation: String, trainer: Trainer, morale: Int, week: Int,
@@ -91,8 +101,13 @@ object CareerEngine {
         val positionBonus = if (positionAssignments.isEmpty()) 0 else FormationEngine.positionalFit(squad, positionAssignments, formation)
         val strengthWithSquad = (strength + squadBonus + positionBonus).coerceIn(45, 100)
         val diff = strengthWithSquad - opponentStrength
-        val homeGoals = (random.nextInt(0, 3) + if (diff > 8) 1 else 0).coerceAtMost(5)
-        val awayGoals = (random.nextInt(0, 3) + if (diff < -8) 1 else 0).coerceAtMost(5)
+        val attackingStyle = when (mentality) { "Атакующий" -> 0.24; "Оборонительный" -> -0.22; else -> 0.0 }
+        val tempoRisk = when (tempo) { "Высокий" -> 0.16; "Медленный" -> -0.10; else -> 0.0 }
+        val pressRisk = when (pressing) { "Высокий" -> 0.10; "Низкий" -> -0.08; else -> 0.0 }
+        val homeExpectedGoals = (1.38 + diff * 0.032 + attackingStyle + tempoRisk + pressRisk).coerceIn(0.25, 3.25)
+        val awayExpectedGoals = (1.18 - diff * 0.029 - attackingStyle * 0.35 - tempoRisk * 0.25).coerceIn(0.20, 2.85)
+        val homeGoals = sampleGoals(homeExpectedGoals, random)
+        val awayGoals = sampleGoals(awayExpectedGoals, random)
         val possessionBase = when (mentality) { "Оборонительный" -> -4; "Атакующий" -> 3; else -> 0 } +
             when (tempo) { "Медленный" -> 3; "Высокий" -> -2; else -> 0 }
         val possession = (50 + diff + possessionBase + random.nextInt(-12, 13)).coerceIn(25, 75)
@@ -183,7 +198,9 @@ object CareerEngine {
         val bench = squad.filter { player -> player.id !in starters.map { it.id }.toSet() && player.injuryWeeks == 0 && player.suspensionWeeks == 0 }
         val substitutions = minOf(random.nextInt(1, 4), bench.size, starters.size)
         repeat(substitutions) { index ->
-            events += MatchEvent(random.nextInt(55, 88), "🔄 Замена: ${bench[index].name} вместо ${starters[index].name}")
+            val incoming = bench[index]
+            events += MatchEvent(random.nextInt(55, 88),
+                "🔄 Замена: ${incoming.name} вместо ${starters[index].name}", incoming.id, "substitution_in")
         }
         if (random.nextInt(100) < 13) events += MatchEvent(random.nextInt(24, 86), "🚩 Опасный стандарт у ворот ${club.name}")
         if (random.nextInt(100) < 10) events += MatchEvent(random.nextInt(18, 84), "Положение вне игры у ${opponent}")
@@ -194,7 +211,7 @@ object CareerEngine {
         val homeXg = (shots * 0.085 + homeGoals * 0.18).coerceAtMost(6.0)
         val awayXg = (awayShots * 0.085 + awayGoals * 0.18).coerceAtMost(6.0)
         events += MatchEvent(90, "Матч завершён • Владение $possession% • Удары $shots:$awayShots • xG ${"%.2f".format(java.util.Locale.US, homeXg)}:${"%.2f".format(java.util.Locale.US, awayXg)}")
-        val playerStats = starters.map { player ->
+        val playerStats = (starters.map { player ->
             val ratingValue = ((ratings[player.id] ?: 6.0) +
                 (if (player.position == "ВР" && awayGoals == 0) 0.8 else 0.0) +
                 (if (player.position in setOf("ЦЗ", "ЛЗ", "ПЗ") && awayGoals <= 1) 0.35 else 0.0) -
@@ -203,7 +220,10 @@ object CareerEngine {
                 kotlin.math.round(ratingValue * 10.0) / 10.0,
                 statGoals[player.id] ?: 0, statAssists[player.id] ?: 0,
                 statShots[player.id] ?: 0, statKeyPasses[player.id] ?: 0)
-        }.sortedByDescending { it.rating }
+        } + bench.take(substitutions).map { player ->
+            MatchPlayerStat(player.id, player.name, player.position,
+                kotlin.math.round((6.2 + random.nextDouble(-0.2, 0.5)) * 10.0) / 10.0)
+        }).sortedByDescending { it.rating }
         return MatchReport(
             homeGoals, awayGoals, opponent, possession, shots, awayShots,
             events.sortedBy { it.minute }, playerStats,
