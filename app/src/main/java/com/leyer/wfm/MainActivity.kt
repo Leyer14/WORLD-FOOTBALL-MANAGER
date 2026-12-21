@@ -174,7 +174,7 @@ fun WfmApp() {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
-                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad)
+                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season)
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
                                         redCard = report.events.any { it.description.contains("🔴") }
@@ -186,7 +186,8 @@ fun WfmApp() {
                                         week,
                                         selectedClub!!.name,
                                         report.homeGoals,
-                                        report.awayGoals
+                                        report.awayGoals,
+                                        season
                                     )
                                     val a = report.homeGoals
                                     val b = report.awayGoals
