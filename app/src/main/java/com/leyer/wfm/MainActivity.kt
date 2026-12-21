@@ -31,7 +31,7 @@ private val Muted = Color(0xFF91A49A)
 data class Club(val name: String, val country: String, val league: String, val rating: Int, val budget: Int)
 data class Trainer(
     val firstName: String, val lastName: String, val age: Int, val nationality: String,
-    val specialty: String, val style: String, val archetype: String
+    val specialty: String, val style: String, val archetype: String, val reputation: Int = 50
 )
 
 private fun loadTrainer(context: Context): Trainer? {
@@ -41,7 +41,7 @@ private fun loadTrainer(context: Context): Trainer? {
         p.getString("trainer_nationality", "Германия") ?: "Германия",
         p.getString("trainer_specialty", "Тактика") ?: "Тактика",
         p.getString("trainer_style", "Контроль мяча") ?: "Контроль мяча",
-        p.getString("trainer_archetype", "Современный") ?: "Современный")
+        p.getString("trainer_archetype", "Современный") ?: "Современный", p.getInt("trainer_reputation", 50))
 }
 
 private fun saveTrainer(context: Context, t: Trainer) {
@@ -49,7 +49,7 @@ private fun saveTrainer(context: Context, t: Trainer) {
         .putString("trainer_first", t.firstName).putString("trainer_last", t.lastName)
         .putInt("trainer_age", t.age).putString("trainer_nationality", t.nationality)
         .putString("trainer_specialty", t.specialty).putString("trainer_style", t.style)
-        .putString("trainer_archetype", t.archetype).apply()
+        .putString("trainer_archetype", t.archetype).putInt("trainer_reputation", t.reputation).apply()
 }
 
 private val clubs = ClubDatabase.clubs
@@ -201,6 +201,9 @@ fun WfmApp() {
                                     if (a > b) { wins++; points += 3; morale = (morale + 2).coerceAtMost(100) }
                                     else if (a == b) { draws++; points++; morale = (morale + 1).coerceAtMost(100) }
                                     else { losses++; morale = (morale - 3).coerceAtLeast(30) }
+                                    val reputationChange = when { a > b -> 2; a == b -> 0; else -> -2 }
+                                    trainer = trainer!!.copy(reputation = (trainer!!.reputation + reputationChange).coerceIn(0, 100))
+                                    saveTrainer(context, trainer!!)
                                     week++
                                     val seasonRounds = (clubs.count { it.league == selectedClub!!.league } - 1).coerceAtLeast(1) * 2
                                     if (week > seasonRounds) {
@@ -366,6 +369,7 @@ fun TrainerCreator(onSave: (Trainer) -> Unit) {
     var specialty by remember { mutableStateOf("Тактика") }
     var style by remember { mutableStateOf("Контроль мяча") }
     var archetype by remember { mutableStateOf("Современный") }
+    var reputation by remember { mutableIntStateOf(50) }
     val specialties = listOf("Тактика", "Мотивация", "Развитие молодёжи", "Трансферы", "Физическая подготовка")
     val styles = listOf("Контроль мяча", "Высокий прессинг", "Контратаки", "Оборонительный футбол", "Прямой футбол")
     val looks = listOf("Современный", "Классический", "Молодой специалист", "Опытный ветеран")
@@ -428,6 +432,13 @@ fun TrainerCreator(onSave: (Trainer) -> Unit) {
                     }
                 }
             }
+            item { Text("СТАРТОВАЯ РЕПУТАЦИЯ", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            item {
+                Text("$reputation / 100", color = Color.White, fontWeight = FontWeight.Bold)
+                Slider(value = reputation.toFloat(), onValueChange = { reputation = it.toInt() }, valueRange = 0f..100f,
+                    steps = 9, colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green))
+                Text(when { reputation < 30 -> "Неизвестный специалист"; reputation < 60 -> "Перспективный тренер"; reputation < 85 -> "Уважаемый тренер"; else -> "Мировая звезда" }, color = Muted, fontSize = 11.sp)
+            }
             item { Text("ОБРАЗ ТРЕНЕРА", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             item {
                 looks.forEach { option ->
@@ -437,7 +448,7 @@ fun TrainerCreator(onSave: (Trainer) -> Unit) {
                 }
             }
         }
-        Button(onClick = { onSave(Trainer(first.trim(), last.trim(), age, nationality.trim(), specialty, style, archetype)) },
+        Button(onClick = { onSave(Trainer(first.trim(), last.trim(), age, nationality.trim(), specialty, style, archetype, reputation)) },
             enabled = first.isNotBlank() && last.isNotBlank() && nationality.isNotBlank(),
             modifier = Modifier.fillMaxWidth().height(54.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
@@ -465,6 +476,8 @@ fun TrainerProfileScreen(trainer: Trainer, onChange: () -> Unit) {
                 ProfileLine("Специализация", trainer.specialty)
                 ProfileLine("Стиль игры", trainer.style)
                 ProfileLine("Образ", trainer.archetype)
+                ProfileLine("Репутация", "${trainer.reputation} / 100")
+                LinearProgressIndicator(progress = { trainer.reputation / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Green, trackColor = Color(0xFF2A3933))
             }
         }
         Spacer(Modifier.height(18.dp))
