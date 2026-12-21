@@ -30,10 +30,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Bg = Color(0xFF0B1110)
-private val Panel = Color(0xFF151F1C)
-private val Green = Color(0xFF7BE0A2)
-private val Muted = Color(0xFF91A49A)
+private val Bg = Color(0xFF0A1017)
+private val Panel = Color(0xFF151F29)
+private val Green = Color(0xFFB7F36B)
+private val Muted = Color(0xFF9AA8B8)
 
 data class Club(
     val name: String, val country: String, val league: String, val rating: Int, val budget: Int,
@@ -118,6 +118,7 @@ fun WfmApp() {
     val prefs = remember { context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE) }
     var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))) }
     var tab by remember { mutableStateOf("Клуб") }
+    var moreTabsExpanded by remember { mutableStateOf(false) }
     var week by remember { mutableIntStateOf(prefs.getInt("week", 1)) }
     var season by remember { mutableIntStateOf(prefs.getInt("season", 1)) }
     var seasonHistory by remember {
@@ -486,31 +487,53 @@ fun WfmApp() {
                                 trainer!!.firstName + " " + trainer!!.lastName, onPlay = { week++ })
                         }
                     }
+                    val primaryTabs = listOf("Клуб", "Состав", "Тактика", "Трансферы")
+                    val secondaryTabs = listOf("Академия", "Кубки", "История", "Таблица", "Статистика", "Финансы", "Тренер")
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Академия", "Кубки", "История", "Трансферы", "Таблица", "Тактика", "Статистика", "Финансы", "Тренер").forEach { item ->
+                        primaryTabs.forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
-                                icon = { Icon(
-                                    when(item) {
-                                        "Клуб" -> Icons.Default.Home
-                                        "Состав" -> Icons.Default.Groups
-                                        "Академия" -> Icons.Default.School
-                                        "Кубки" -> Icons.Default.EmojiEvents
-                                        "История" -> Icons.Default.History
-                                        "Трансферы" -> Icons.Default.SwapHoriz
-                                        "Таблица" -> Icons.Default.EmojiEvents
-                                        "Тактика" -> Icons.Default.Tune
-                                        "Финансы" -> Icons.Default.AccountBalanceWallet
-                                        "Статистика" -> Icons.Default.BarChart
-                                        else -> Icons.Default.Person
-                                    }, contentDescription = item
-                                ) },
-                                label = { Text(item) },
+                                icon = { Icon(when(item) {
+                                    "Клуб" -> Icons.Default.Home
+                                    "Состав" -> Icons.Default.Groups
+                                    "Тактика" -> Icons.Default.Tune
+                                    else -> Icons.Default.SwapHoriz
+                                }, contentDescription = item) },
+                                label = { Text(item, fontSize = 9.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Green,
-                                    selectedTextColor = Green, indicatorColor = Color(0xFF263B31),
+                                    selectedTextColor = Green, indicatorColor = Color(0xFF2A3D2B),
                                     unselectedIconColor = Muted, unselectedTextColor = Muted)
                             )
+                        }
+                        Box {
+                            NavigationBarItem(
+                                selected = tab in secondaryTabs,
+                                onClick = { moreTabsExpanded = true },
+                                icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "Ещё") },
+                                label = { Text("Ещё", fontSize = 9.sp) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Green,
+                                    selectedTextColor = Green, indicatorColor = Color(0xFF2A3D2B),
+                                    unselectedIconColor = Muted, unselectedTextColor = Muted)
+                            )
+                            DropdownMenu(expanded = moreTabsExpanded, onDismissRequest = { moreTabsExpanded = false },
+                                modifier = Modifier.background(Panel)) {
+                                secondaryTabs.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item, color = if (tab == item) Green else Color.White) },
+                                        leadingIcon = { Icon(when(item) {
+                                            "Академия" -> Icons.Default.School
+                                            "Кубки" -> Icons.Default.EmojiEvents
+                                            "История" -> Icons.Default.History
+                                            "Таблица" -> Icons.Default.Leaderboard
+                                            "Статистика" -> Icons.Default.BarChart
+                                            "Финансы" -> Icons.Default.AccountBalanceWallet
+                                            else -> Icons.Default.Person
+                                        }, null, tint = if (tab == item) Green else Muted) },
+                                        onClick = { tab = item; moreTabsExpanded = false }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
