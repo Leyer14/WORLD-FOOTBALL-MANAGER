@@ -635,8 +635,7 @@ fun LeagueSimulationPicker(selected: Set<String>, onContinue: (Set<String>) -> U
     }
     Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 16.dp, vertical = 18.dp)) {
         Text("WFM  /  WORLD SIMULATION", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-        Text("Выбери активные
-чемпионаты", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black, lineHeight = 33.sp)
+        Text("Выбери активные\nчемпионаты", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black, lineHeight = 33.sp)
         Text("Выбранные лиги будут получать результаты каждого игрового тура. Остальной мир обновляется облегчённо в конце сезона. Для стабильной работы можно выбрать до 20 активных чемпионатов.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14251D)), shape = RoundedCornerShape(14.dp)) {
