@@ -210,11 +210,22 @@ fun WfmApp() {
             val oldClubId = resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))?.id
             val savedSquad = prefs.getString("squad_" + club.id, null)
                 ?: if (oldClubId == club.id) prefs.getString("squad", null) else null
-            if (savedSquad.isNullOrBlank() || TransferEngine.deserialize(savedSquad).isEmpty()) {
+            val savedPlayers = TransferEngine.deserialize(savedSquad)
+            // Build 90 and earlier could save a generated "s_" squad because the old
+            // club loader failed and selected fallback clubs. Replace only that untouched
+            // synthetic starting squad; keep careers containing real/transferred players.
+            val legacyGeneratedSquad = savedPlayers.isNotEmpty() && savedPlayers.all { it.id.startsWith("s_") }
+            if (savedSquad.isNullOrBlank() || savedPlayers.isEmpty() || legacyGeneratedSquad) {
                 val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, club.id) }
-                squad = TransferEngine.initialSquad(club, realSquad)
-                startingEleven = squad.take(11).map { it.id }.toSet()
-                slotAssignments = FormationEngine.defaultAssignments(squad, formation)
+                if (realSquad.isNotEmpty()) {
+                    squad = TransferEngine.initialSquad(club, realSquad)
+                    startingEleven = squad.take(11).map { it.id }.toSet()
+                    slotAssignments = FormationEngine.defaultAssignments(squad, formation)
+                    if (legacyGeneratedSquad) {
+                        val migrated = TransferEngine.serialize(squad)
+                        prefs.edit().putString("squad_" + club.id, migrated).putString("squad", migrated).apply()
+                    }
+                }
             }
             val savedMarket = prefs.getString("transfer_market_" + club.id, null)
                 ?: if (oldClubId == club.id) prefs.getString("transfer_market", null) else null
