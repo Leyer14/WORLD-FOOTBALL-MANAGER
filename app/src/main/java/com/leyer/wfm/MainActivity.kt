@@ -1798,54 +1798,85 @@ fun FinanceScreen(club: Club, budgetM: Int, wageBillK: Int, wageLimitK: Int, squ
 fun LeagueScreen(club: Club, standings: List<StandingRow>, week: Int) {
     val teams = ClubDatabase.clubs.filter { it.league == club.league }.map { it.name }
     val nextOpponent = LeagueEngine.opponentFor(club, week)
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        SectionTitle("ЧЕМПИОНАТ • ${club.league.uppercase()}")
-        Spacer(Modifier.height(8.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("Тур ${(week - 1).coerceAtLeast(0)} из ${(teams.size - 1) * 2}", color = Green, fontWeight = FontWeight.Bold)
-                Text("Следующий соперник: $nextOpponent", color = Color.White, fontSize = 14.sp)
-                Text("Участников: ${teams.size} • Формат: два круга", color = Muted, fontSize = 11.sp)
-            }
-        }
+    val table = standings.ifEmpty { LeagueEngine.initial(teams) }
+    val userPosition = table.indexOfFirst { it.team == club.name }.let { if (it >= 0) it + 1 else 0 }
+    val userRow = table.firstOrNull { it.team == club.name }
+    val totalRounds = (teams.size - 1).coerceAtLeast(1) * 2
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 15.dp, vertical = 13.dp)) {
+        Text("WFM  /  COMPETITION CENTER", color = Green, fontSize = 9.sp,
+            fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+        Text("Турнирная таблица", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Text("${club.country} • ${club.league}", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("#", Modifier.width(24.dp), color = Muted, fontSize = 10.sp)
-            Text("КЛУБ", Modifier.weight(1f), color = Muted, fontSize = 10.sp)
-            Text("И", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
-            Text("В", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
-            Text("Н", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
-            Text("П", Modifier.width(22.dp), color = Muted, fontSize = 10.sp)
-            Text("РМ", Modifier.width(30.dp), color = Muted, fontSize = 10.sp)
-            Text("О", Modifier.width(24.dp), color = Green, fontSize = 10.sp)
-        }
-        Divider(color = Color(0xFF2A3933))
-        val table = standings.ifEmpty { LeagueEngine.initial(teams) }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            items(table) { row ->
-                val isUser = row.team == club.name
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(if (isUser) Color(0xFF20372B) else Panel, RoundedCornerShape(7.dp))
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text((table.indexOf(row) + 1).toString(), Modifier.width(24.dp), color = if (isUser) Green else Muted, fontSize = 11.sp)
-                    Text(row.team, Modifier.weight(1f), color = if (isUser) Green else Color.White, fontSize = 11.sp, maxLines = 1)
-                    Text(row.played.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
-                    Text(row.wins.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
-                    Text(row.draws.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
-                    Text(row.losses.toString(), Modifier.width(22.dp), color = Color.White, fontSize = 11.sp)
-                    Text(if (row.played == 0) "0" else "${if (row.goalDifference > 0) "+" else ""}${row.goalDifference}", Modifier.width(30.dp), color = Muted, fontSize = 11.sp)
-                    Text(row.points.toString(), Modifier.width(24.dp), color = Green, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)),
+            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ТЕКУЩИЙ ТУР", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("${(week - 1).coerceAtLeast(0)} / $totalRounds", color = Green, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("ВАША ПОЗИЦИЯ", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text(if (userPosition > 0) "#$userPosition" else "—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(progress = { ((week - 1).toFloat() / totalRounds.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(5.dp), color = Green, trackColor = Color(0xFF34413B))
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.SportsSoccer, null, tint = Green, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("Следующий соперник: $nextOpponent", color = Color.White, fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text("Таблица рассчитывается игровым симулятором. Названия участников взяты из открытых календарей лиг; игровые рейтинги и результаты симуляции не являются официальной статистикой.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("#", Modifier.width(28.dp), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("КЛУБ", Modifier.weight(1f), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("И", Modifier.width(21.dp), color = Muted, fontSize = 9.sp)
+            Text("В", Modifier.width(21.dp), color = Muted, fontSize = 9.sp)
+            Text("Н", Modifier.width(21.dp), color = Muted, fontSize = 9.sp)
+            Text("П", Modifier.width(21.dp), color = Muted, fontSize = 9.sp)
+            Text("РМ", Modifier.width(29.dp), color = Muted, fontSize = 9.sp)
+            Text("О", Modifier.width(25.dp), color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black)
+        }
+        Divider(color = Color(0xFF34413B))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(table, key = { it.team }) { row ->
+                val position = table.indexOf(row) + 1
+                val isUser = row.team == club.name
+                Row(Modifier.fillMaxWidth()
+                    .background(if (isUser) Color(0xFF20392B) else Panel, RoundedCornerShape(9.dp))
+                    .padding(horizontal = 8.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(position.toString(), Modifier.width(28.dp),
+                        color = if (isUser) Green else Muted, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    Text(row.team, Modifier.weight(1f), color = if (isUser) Green else Color.White,
+                        fontSize = 10.sp, fontWeight = if (isUser) FontWeight.Black else FontWeight.Medium, maxLines = 1)
+                    Text(row.played.toString(), Modifier.width(21.dp), color = Color.White, fontSize = 10.sp)
+                    Text(row.wins.toString(), Modifier.width(21.dp), color = Color.White, fontSize = 10.sp)
+                    Text(row.draws.toString(), Modifier.width(21.dp), color = Color.White, fontSize = 10.sp)
+                    Text(row.losses.toString(), Modifier.width(21.dp), color = Color.White, fontSize = 10.sp)
+                    Text(if (row.played == 0) "0" else "${if (row.goalDifference > 0) "+" else ""}${row.goalDifference}",
+                        Modifier.width(29.dp), color = Muted, fontSize = 10.sp)
+                    Text(row.points.toString(), Modifier.width(25.dp), color = if (isUser) Green else Color.White,
+                        fontWeight = FontWeight.Black, fontSize = 11.sp)
+                }
+            }
+        }
+        if (userRow != null) {
+            Spacer(Modifier.height(7.dp))
+            Text("Ваш клуб: ${userRow.points} очков • ${userRow.wins} побед • ${userRow.goalDifference} разница мячей.",
+                color = Green, fontSize = 9.sp)
+        }
+        Text("Таблица и результаты рассчитываются игровым симулятором WFM, а не являются официальной статистикой соревнований.",
+            color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
     }
 }
-
 
 @Composable
 fun TransferScreen(
