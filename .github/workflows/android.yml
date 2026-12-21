@@ -13,6 +13,25 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download verified 2026/27 squads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install --disable-pip-version-check duckdb
+          mkdir -p /tmp/openfootballbase
+          gh release download data-1.54.0 \
+            --repo florentfougeres/OpenFootballBase-Data \
+            --pattern "*-data.tar.gz" \
+            --dir /tmp/openfootballbase
+          tar -xzf /tmp/openfootballbase/openfootballbase-data.tar.gz -C /tmp/openfootballbase
+          python tools/import_verified_squads.py \
+            --source /tmp/openfootballbase \
+            --database-gzip app/src/main/assets/football_data_2027.db.gz \
+            --output app/src/main/assets/verified_squads_2026_27.json.gz
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
