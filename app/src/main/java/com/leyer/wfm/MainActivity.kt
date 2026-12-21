@@ -613,7 +613,7 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result: String, morale: Int, matchEvents: List<String>, trainerName: String, onPlay: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionTitle("ОБЗОР КЛУБА")
         Spacer(Modifier.height(12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
@@ -647,7 +647,7 @@ fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result
             SectionTitle("ХРОНОЛОГИЯ ПОСЛЕДНЕГО МАТЧА")
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    matchEvents.take(12).forEach { event ->
+                    matchEvents.take(24).forEach { event ->
                         Row(verticalAlignment = Alignment.Top) {
                             Text(event.substringBefore(" •"), color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(38.dp))
                             Text(event.substringAfter(" •", event), color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
