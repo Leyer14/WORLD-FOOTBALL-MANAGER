@@ -1095,7 +1095,7 @@ fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result
             SectionTitle("ХРОНОЛОГИЯ ПОСЛЕДНЕГО МАТЧА")
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    matchEvents.take(24).forEach { event ->
+                    matchEvents.take(40).forEach { event ->
                         Row(verticalAlignment = Alignment.Top) {
                             Text(event.substringBefore(" •"), color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(38.dp))
                             Text(event.substringAfter(" •", event), color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
