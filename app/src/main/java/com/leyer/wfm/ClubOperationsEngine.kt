@@ -122,6 +122,12 @@ object ClubOperationsEngine {
             "Низкая" -> 3
             else -> 6
         }
+        val coachingQuality = state.staff.filter { it.role == "Тренер" || it.role == "Ассистент" }
+            .map { it.quality }.average().takeIf { !it.isNaN() }?.toInt() ?: 45
+        val physioQuality = state.staff.filter { it.role == "Физиотерапевт" }
+            .map { it.quality }.average().takeIf { !it.isNaN() }?.toInt() ?: 45
+        val trainingInterval = (5 - coachingQuality / 30 - state.facilityLevel / 3).coerceIn(2, 5)
+        val recoveryBonus = (physioQuality / 20).coerceAtLeast(1)
         return players.map { player ->
             val focusMatches = when (state.trainingFocus) {
                 "Атака" -> player.position in setOf("НП", "ЛВ", "ПВ", "АП")
@@ -132,14 +138,14 @@ object ClubOperationsEngine {
                 else -> true
             }
             val restBonus = if (state.trainingFocus == "Восстановление") 9 else 0
-            val trainingGain = focusMatches && player.age <= 25 && week % 4 == 0 &&
-                state.trainingIntensity != "Низкая" && player.rating < 95
+            val trainingGain = focusMatches && player.age <= 25 && week % trainingInterval == 0 &&
+                state.trainingIntensity != "Низкая" && coachingQuality + state.facilityLevel * 4 >= 55 && player.rating < 95
             player.copy(
                 rating = if (trainingGain) (player.rating + 1).coerceAtMost(95) else player.rating,
                 fitness = when {
-                    state.trainingFocus == "Восстановление" -> (player.fitness + 12).coerceAtMost(100)
-                    state.trainingFocus == "Физика" -> (player.fitness - max(1, intensityCost / 2)).coerceAtLeast(45)
-                    else -> (player.fitness - intensityCost + restBonus).coerceIn(40, 100)
+                    state.trainingFocus == "Восстановление" -> (player.fitness + 12 + recoveryBonus).coerceAtMost(100)
+                    state.trainingFocus == "Физика" -> (player.fitness - max(1, intensityCost / 2) + recoveryBonus).coerceIn(45, 100)
+                    else -> (player.fitness - intensityCost + restBonus + recoveryBonus).coerceIn(40, 100)
                 }
             )
         }
