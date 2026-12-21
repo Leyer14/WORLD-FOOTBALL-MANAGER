@@ -93,6 +93,7 @@ fun WfmApp() {
     var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_name", null))) }
     var tab by remember { mutableStateOf("Клуб") }
     var week by remember { mutableIntStateOf(prefs.getInt("week", 1)) }
+    var season by remember { mutableIntStateOf(prefs.getInt("season", 1)) }
     var wins by remember { mutableIntStateOf(prefs.getInt("wins", 0)) }
     var draws by remember { mutableIntStateOf(prefs.getInt("draws", 0)) }
     var losses by remember { mutableIntStateOf(prefs.getInt("losses", 0)) }
@@ -183,13 +184,42 @@ fun WfmApp() {
                                     else if (a == b) { draws++; points++; morale = (morale + 1).coerceAtMost(100) }
                                     else { losses++; morale = (morale - 3).coerceAtLeast(30) }
                                     week++
-                                    prefs.edit().putInt("week", week).putInt("wins", wins).putInt("draws", draws)
+                                    val seasonRounds = (clubs.count { it.league == selectedClub!!.league } - 1).coerceAtLeast(1) * 2
+                                    if (week > seasonRounds) {
+                                        val completedSeason = season
+                                        val seasonPoints = points
+                                        val seasonRecord = "$wins В • $draws Н • $losses П"
+                                        val seasonEnd = PlayerProgression.endSeason(squad)
+                                        squad = seasonEnd.players
+                                        lastResult = "Сезон $completedSeason завершён • $seasonPoints очков • $seasonRecord"
+                                        if (seasonEnd.events.isNotEmpty()) {
+                                            lastResult += " • " + seasonEnd.events.take(2).joinToString("; ")
+                                        }
+                                        season++
+                                        week = 1
+                                        wins = 0
+                                        draws = 0
+                                        losses = 0
+                                        points = 0
+                                        morale = (morale + 5).coerceAtMost(100)
+                                        standings = LeagueEngine.initial(clubs.filter { it.league == selectedClub!!.league }.map { it.name })
+                                    }
+                                    prefs.edit().putInt("week", week).putInt("season", season).putInt("wins", wins).putInt("draws", draws)
                                         .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
                                         .putString("last_result", lastResult).putString("formation", formation)
                                         .putString("standings", LeagueEngine.serialize(standings))
-                        .putString("squad", TransferEngine.serialize(squad)).apply()
+                                        .putString("squad", TransferEngine.serialize(squad)).apply()
                                 })
-                            "Состав" -> SquadScreen(squad)
+                            "Состав" -> SquadScreen(squad, onRenew = { player ->
+                                val newWage = (player.wageK * 1.15).toInt().coerceAtLeast(player.wageK + 1)
+                                if (wageBillK - player.wageK + newWage <= wageLimitK) {
+                                    squad = squad.map { current ->
+                                        if (current.id == player.id) current.copy(contractYears = 3, wageK = newWage) else current
+                                    }
+                                    prefs.edit().putString("squad", TransferEngine.serialize(squad)).apply()
+                                    true
+                                } else false
+                            })
                             "Академия" -> AcademyScreen(
                                 players = academy,
                                 firstTeamSize = squad.size,
@@ -519,11 +549,13 @@ fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result
 }
 
 @Composable
-fun SquadScreen(players: List<CareerPlayer>) {
+fun SquadScreen(players: List<CareerPlayer>, onRenew: (CareerPlayer) -> Boolean) {
+    var contractMessage by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         SectionTitle("ПЕРВАЯ КОМАНДА")
         Text("Игровой состав • ${players.size} футболистов", color = Muted, fontSize = 12.sp)
         Text("Состав генерируется игровым симулятором; это не подтверждённые реальные заявки клубов.", color = Muted, fontSize = 10.sp)
+        if (contractMessage.isNotBlank()) Text(contractMessage, color = Green, fontSize = 11.sp)
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(players, key = { it.id }) { player ->
@@ -540,6 +572,11 @@ fun SquadScreen(players: List<CareerPlayer>) {
                                 else "${player.age} лет • Форма ${player.fitness}% • Контракт: ${player.contractYears} г.",
                                 color = if (player.injuryWeeks > 0) Color(0xFFE57373) else Muted, fontSize = 10.sp
                             )
+                            if (player.contractYears <= 2) {
+                                TextButton(onClick = {
+                                    contractMessage = if (onRenew(player)) "${player.name}: контракт продлён на 3 года." else "Недостаточно места в зарплатном бюджете."
+                                }) { Text("ПРОДЛИТЬ", color = Green, fontSize = 10.sp) }
+                            }
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(player.rating.toString(), color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
