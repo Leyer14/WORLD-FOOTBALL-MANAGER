@@ -1769,30 +1769,80 @@ private fun TacticalChoice(title: String, selected: String, options: List<String
 
 @Composable
 fun FinanceScreen(club: Club, budgetM: Int, wageBillK: Int, wageLimitK: Int, squadSize: Int) {
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        SectionTitle("ФИНАНСЫ КЛУБА")
+    val usage = (wageBillK.toFloat() / wageLimitK.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val percentage = wageBillK * 100 / wageLimitK.coerceAtLeast(1)
+    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(15.dp)) {
+        Text("WFM  /  CLUB FINANCE", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+        Text("Финансовый центр", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Text("${club.name} • бюджет и зарплатная ведомость", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(13.dp))
+        Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(Color(0xFF294832), Color(0xFF17251F), Color(0xFF101A17)))
+            ).padding(17.dp)) {
+                Column {
+                    Text("ДОСТУПНЫЙ ТРАНСФЕРНЫЙ ФОНД", color = Color(0xFFD4F0C0), fontSize = 9.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Text("€$budgetM млн", color = Green, fontSize = 31.sp, fontWeight = FontWeight.Black)
+                    Text("Деньги доступны для трансферов и формирования состава.", color = Color(0xFFC5D5C9), fontSize = 10.sp)
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        StatCard("Трансферный бюджет", "€$budgetM млн", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        StatCard("Зарплаты в неделю", "€$wageBillK тыс.", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        StatCard("Лимит зарплат", "€$wageLimitK тыс./нед.", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        StatCard("Игроков в первой команде", squadSize.toString(), Modifier.fillMaxWidth())
-        Spacer(Modifier.height(16.dp))
-        SectionTitle("ФИНАНСОВОЕ СОСТОЯНИЕ")
-        LinearProgressIndicator(
-            progress = { (wageBillK.toFloat() / wageLimitK.coerceAtLeast(1)).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(8.dp),
-            color = if (wageBillK > wageLimitK) Color(0xFFE57373) else Green,
-            trackColor = Color(0xFF2A3933)
-        )
-        Text("Использовано ${(wageBillK * 100 / wageLimitK.coerceAtLeast(1))}% зарплатного лимита", color = Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(12.dp))
-        Text("Бюджет и зарплаты — игровые балансные значения. Рыночные цены и зарплаты сгенерированы для симуляции, а не являются реальными оценками.", color = Muted, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("Зарплаты / нед.", "€${wageBillK}к", Modifier.weight(1f))
+            StatCard("Игроки", squadSize.toString(), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("Лимит / нед.", "€${wageLimitK}к", Modifier.weight(1f))
+            StatCard("Свободный лимит", "€${(wageLimitK - wageBillK).coerceAtLeast(0)}к", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(15.dp))
+        SectionTitle("ЗАРПЛАТНАЯ ВЕДОМОСТЬ")
+        Spacer(Modifier.height(8.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Использование лимита", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Текущие расходы клуба", color = Muted, fontSize = 9.sp)
+                    }
+                    Text("$percentage%", color = if (percentage > 100) Color(0xFFFF8B80) else Green,
+                        fontSize = 22.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(progress = { usage }, modifier = Modifier.fillMaxWidth().height(9.dp),
+                    color = if (percentage > 100) Color(0xFFFF8B80) else Green, trackColor = Color(0xFF34413B))
+                Spacer(Modifier.height(9.dp))
+                Text(if (percentage > 100) "Превышен лимит зарплат. Продай игроков или сократи расходы."
+                    else "Зарплатный бюджет находится под контролем.",
+                    color = if (percentage > 100) Color(0xFFFFA59C) else Muted, fontSize = 10.sp)
+            }
+        }
+        Spacer(Modifier.height(13.dp))
+        SectionTitle("ФИНАНСОВАЯ СТРАТЕГИЯ")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AccountBalanceWallet, null, tint = Green, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Следи за зарплатами перед подписанием новых контрактов.", color = Color.White, fontSize = 10.sp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Groups, null, tint = Green, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Размер первой команды ограничен 30 футболистами.", color = Color.White, fontSize = 10.sp)
+                }
+            }
+        }
+        Text("Бюджет, стоимость игроков и зарплаты — игровые балансные значения WFM, а не реальные финансовые данные клубов.",
+            color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 10.dp))
     }
 }
-
 
 @Composable
 fun LeagueScreen(club: Club, standings: List<StandingRow>, week: Int) {
