@@ -251,7 +251,35 @@ object FootballDataRepository {
             "eua/mls" -> "MLS"
             "russia/russianPremierLeague" -> "РПЛ"
             "ucrania/ukrainianPremierLeague" -> "УПЛ"
-            else -> fallback.takeIf { it.isNotBlank() } ?: division
+            "argentina/ligaProfesional" -> "Liga Profesional"
+            "argentina/primeraNacional" -> "Primera Nacional"
+            "belgica/proLeague" -> "Jupiler Pro League"
+            "belgica/challengerProLeague" -> "Challenger Pro League"
+            "portugal/ligaPortugal" -> "Primeira Liga"
+            "portugal/ligaPortugal2" -> "Liga Portugal 2"
+            "turquia/superLig" -> "Süper Lig"
+            "japao/jLeague" -> "J1 League"
+            "coreiadosul/coreiadosul1" -> "K League 1"
+            "eua/usl" -> "USL Championship"
+            "australia/aLeague" -> "A-League"
+            "dinamarca/danishSuperliga" -> "Superliga"
+            "escocia/scottishPremiership" -> "Scottish Premiership"
+            else -> prettyDivisionName(fallback, division)
+        }
+    }
+
+    private fun prettyDivisionName(raw: String, division: String): String {
+        val value = raw.takeIf { it.isNotBlank() } ?: division
+        if (value.startsWith("Liga (") || value.contains("League") || value.contains("Division") ||
+            value.contains("Divisão") || value.contains("Liga") || value.contains("Cup")) return value
+        val spaced = value
+            .replace(Regex("([a-z])([A-Z])"), "$1 $2")
+            .replace('_', ' ')
+            .replace('-', ' ')
+            .replace(Regex("([A-Za-zА-Яа-я])([0-9])"), "$1 $2")
+            .trim()
+        return spaced.split(Regex("\\s+")).joinToString(" ") { word ->
+            word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
         }
     }
 }
