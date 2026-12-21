@@ -1,6 +1,7 @@
 package com.leyer.wfm
 
 import kotlin.random.Random
+import kotlin.math.exp
 
 data class StandingRow(
     val team: String,
@@ -45,13 +46,31 @@ object LeagueEngine {
         }
     }
 
-    fun opponentFor(club: Club, round: Int): String {
+    fun fixtureFor(club: Club, round: Int): LeagueFixture? {
         val teams = ClubDatabase.clubs.filter { it.league == club.league }.map { it.name }
         return fixturesForRound(teams, round).firstOrNull {
             it.home == club.name || it.away == club.name
-        }?.let { if (it.home == club.name) it.away else it.home }
-            ?: teams.firstOrNull { it != club.name }
+        }
+    }
+
+    fun opponentFor(club: Club, round: Int): String {
+        val fixture = fixtureFor(club, round)
+        return fixture?.let { if (it.home == club.name) it.away else it.home }
+            ?: ClubDatabase.clubs.firstOrNull { it.league == club.league && it.id != club.id }?.name
             ?: "Соперник лиги"
+    }
+
+    private fun sampleGoals(expectedGoals: Double, random: Random): Int {
+        // Poisson sampling gives stronger teams a higher scoring expectation without
+        // making every background fixture an equally likely 0–3 scoreline.
+        val threshold = exp(-expectedGoals.coerceIn(0.2, 3.2))
+        var product = 1.0
+        var count = 0
+        do {
+            count++
+            product *= random.nextDouble().coerceAtLeast(0.000001)
+        } while (product > threshold && count < 8)
+        return (count - 1).coerceIn(0, 7)
     }
 
     fun applyRound(
@@ -80,8 +99,13 @@ object LeagueEngine {
                     awayGoals = userGoals
                 }
             } else {
-                homeGoals = random.nextInt(0, 4)
-                awayGoals = random.nextInt(0, 4)
+                val homeRating = ClubDatabase.clubs.firstOrNull { it.name == fixture.home }?.rating ?: 68
+                val awayRating = ClubDatabase.clubs.firstOrNull { it.name == fixture.away }?.rating ?: 68
+                val strengthGap = (homeRating - awayRating).coerceIn(-35, 35)
+                val homeExpected = (1.42 + strengthGap * 0.018).coerceIn(0.55, 2.25)
+                val awayExpected = (1.12 - strengthGap * 0.018).coerceIn(0.45, 2.05)
+                homeGoals = sampleGoals(homeExpected, random)
+                awayGoals = sampleGoals(awayExpected, random)
             }
             fun update(team: String, scored: Int, conceded: Int) {
                 val old = rows[team] ?: StandingRow(team)
