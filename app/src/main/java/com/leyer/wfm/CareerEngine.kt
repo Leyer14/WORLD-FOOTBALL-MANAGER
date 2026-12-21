@@ -47,8 +47,14 @@ object CareerEngine {
     ): MatchReport {
         val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L xor season.toLong() * 104729L
         val random = Random(seed)
-        val opponent = LeagueEngine.opponentFor(club, week)
-        val opponentStrength = (club.rating + random.nextInt(-9, 10)).coerceIn(55, 96)
+        val fixture = LeagueEngine.fixtureFor(club, week)
+        val opponent = fixture?.let { if (it.home == club.name) it.away else it.home }
+            ?: LeagueEngine.opponentFor(club, week)
+        val opponentClub = ClubDatabase.clubs.firstOrNull { it.name == opponent }
+        val opponentBaseStrength = opponentClub?.rating ?: club.rating
+        val userHomeAdvantage = if (fixture?.home == club.name) 3 else -2
+        val opponentStrength = (opponentBaseStrength + random.nextInt(-6, 7) - userHomeAdvantage)
+            .coerceIn(45, 100)
         val tacticalBonus = when (formation) {
             "4-3-3" -> 2
             "4-2-3-1" -> 3
