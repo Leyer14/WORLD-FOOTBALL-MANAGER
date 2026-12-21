@@ -1704,7 +1704,7 @@ fun TacticsScreen(
         Spacer(Modifier.height(10.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)), shape = RoundedCornerShape(13.dp)) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.TipsAndUpdates, null, tint = Green, modifier = Modifier.size(19.dp))
+                Icon(Icons.Default.Info, null, tint = Green, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(9.dp))
                 Text("Высокий прессинг и темп усиливают давление, но быстрее расходуют физическую форму. Тактика влияет на владение, удары и ожидаемую результативность.",
                     color = Muted, fontSize = 10.sp)
