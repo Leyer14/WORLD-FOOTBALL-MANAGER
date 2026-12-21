@@ -189,7 +189,8 @@ fun WfmApp() {
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
                                         redCard = report.events.any { it.description.contains("🔴") },
-                                        selectedIds = startingEleven
+                                        selectedIds = startingEleven,
+                                        highIntensity = pressing == "Высокий" || tempo == "Высокий"
                                     )
                                     squad = progression.players
                                     standings = LeagueEngine.applyRound(
