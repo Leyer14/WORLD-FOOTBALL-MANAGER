@@ -435,6 +435,14 @@ fun WfmApp() {
                                     else if (a == b) { draws++; points++; morale = (morale + 1).coerceAtMost(100) }
                                     else { losses++; morale = (morale - 3).coerceAtLeast(30) }
                                     operations = ClubOperationsEngine.advanceWeek(operations, selectedClub!!, a, b, squad, week)
+                                    academy = AcademyEngine.applyWeeklyTraining(academy, operations, week)
+                                    prefs.edit().putString(
+                                        "academy_${selectedClub!!.name.hashCode()}",
+                                        AcademyEngine.serialize(academy)
+                                    ).putString(
+                                        "club_operations_${selectedClub!!.id}",
+                                        ClubOperationsEngine.serialize(operations)
+                                    ).apply()
                                     val reputationChange = when { a > b -> 2; a == b -> 0; else -> -2 }
                                     trainer = trainer!!.copy(reputation = (trainer!!.reputation + reputationChange).coerceIn(0, 100))
                                     saveTrainer(context, trainer!!)
