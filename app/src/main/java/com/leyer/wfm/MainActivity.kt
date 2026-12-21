@@ -119,6 +119,10 @@ fun WfmApp() {
     }
     val wageBillK = squad.sumOf { it.wageK }
     val wageLimitK = 4000
+    val scoutPlayers = remember { PlayerDatabase.load(context) }
+    var watchlist by remember {
+        mutableStateOf(prefs.getString("scout_watchlist", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet())
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Green,
@@ -194,6 +198,13 @@ fun WfmApp() {
                                     transferBudgetM += (player.valueM * 0.7).toInt().coerceAtLeast(1)
                                     prefs.edit().putString("squad", TransferEngine.serialize(squad))
                                         .putInt("transfer_budget_m", transferBudgetM).apply()
+                                }
+                                ,
+                                scoutPlayers = scoutPlayers,
+                                watchlist = watchlist,
+                                onWatch = { player ->
+                                    watchlist = if (player.id in watchlist) watchlist - player.id else watchlist + player.id
+                                    prefs.edit().putString("scout_watchlist", watchlist.joinToString(";")).apply()
                                 }
                             )
                             "Таблица" -> LeagueScreen(selectedClub!!, standings, week)
@@ -605,7 +616,10 @@ fun TransferScreen(
     wageBillK: Int,
     wageLimitK: Int,
     onBuy: (CareerPlayer) -> Boolean,
-    onSell: (CareerPlayer) -> Unit
+    onSell: (CareerPlayer) -> Unit,
+    scoutPlayers: List<ScoutPlayer>,
+    watchlist: Set<String>,
+    onWatch: (ScoutPlayer) -> Unit
 ) {
     var selected by remember { mutableStateOf("Рынок") }
     var message by remember { mutableStateOf("") }
@@ -621,13 +635,50 @@ fun TransferScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected == "Рынок", { selected = "Рынок" }, label = { Text("Рынок (${market.size})") })
             FilterChip(selected == "Состав", { selected = "Состав" }, label = { Text("Продажа (${squad.size})") })
+            FilterChip(selected == "Скаутинг", { selected = "Скаутинг" }, label = { Text("Скаутинг") })
+            FilterChip(selected == "Наблюдение", { selected = "Наблюдение" }, label = { Text("Наблюдение (${watchlist.size})") })
         }
         if (message.isNotBlank()) {
             Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
         }
-        Text("Игроки и сделки в этом режиме сгенерированы игрой. Реальные клубные контракты пока не подключены.", color = Muted, fontSize = 10.sp)
+        Text("Рынок — сгенерированные игровые футболисты. Скаутинг — реальные биографические записи без подтверждённого клуба или контракта.", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(6.dp))
-        if (selected == "Рынок") {
+        if (selected == "Скаутинг" || selected == "Наблюдение") {
+            OutlinedTextField(
+                value = scoutQuery,
+                onValueChange = { scoutQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Поиск футболиста...") },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green)
+            )
+            val source = if (selected == "Наблюдение") scoutPlayers.filter { it.id in watchlist } else scoutPlayers
+            val filtered = source.filter {
+                scoutQuery.isBlank() || it.name.contains(scoutQuery, true) ||
+                    it.country.contains(scoutQuery, true) || it.position.contains(scoutQuery, true)
+            }.take(700)
+            Text("Найдено: ${filtered.size} • База: ${scoutPlayers.size} записей", color = Muted, fontSize = 10.sp)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(filtered, key = { it.id }) { player ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(10.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(34.dp).background(Color(0xFF263B31), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                Text(player.position, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(9.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("${player.country} • ${player.ageIn(2026)} лет • ${player.birthDate}", color = Muted, fontSize = 10.sp)
+                            }
+                            TextButton(onClick = { onWatch(player) }) {
+                                Text(if (player.id in watchlist) "★" else "☆", color = Green, fontSize = 20.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Источник: OpenFootball / football.db • CC0 1.0. В источнике нет текущей команды, контрактов или трансферной стоимости.", color = Muted, fontSize = 9.sp)
+        } else if (selected == "Рынок") {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(market, key = { it.id }) { player ->
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
