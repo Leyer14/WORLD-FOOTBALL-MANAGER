@@ -95,9 +95,10 @@ object TransferEngine {
     fun negotiate(player: CareerPlayer, feeM: Int, wageK: Int, years: Int): TransferNegotiationResult {
         val fee = feeM.coerceAtLeast(0)
         val wage = wageK.coerceAtLeast(0)
-        val minimumFee = (player.valueM * 0.92).toInt().coerceAtLeast(1)
+        val freeAgent = player.sourceClubId.isBlank() && player.sourceClubName.isBlank()
+        val minimumFee = if (freeAgent) 0 else (player.valueM * 0.92).toInt().coerceAtLeast(1)
         val minimumWage = (player.wageK * if (player.rating >= 85) 1.02 else 0.94).toInt().coerceAtLeast(1)
-        val feeFloor = (player.valueM * 0.72).toInt().coerceAtLeast(1)
+        val feeFloor = if (freeAgent) 0 else (player.valueM * 0.72).toInt().coerceAtLeast(1)
         val wageFloor = (player.wageK * 0.72).toInt().coerceAtLeast(1)
         return when {
             fee >= minimumFee && wage >= minimumWage ->
