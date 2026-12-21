@@ -50,13 +50,19 @@ object FootballDataRepository {
 
     fun loadClubs(context: Context): List<Club> {
         val db = open(context) ?: return emptyList()
+        // Competition membership is the source of truth for which clubs belong to each league.
+        // Do not infer a league from the club's legacy division text: it can be stale or incomplete.
         val sql = """
             SELECT c.id, c.name, c.short_name, COALESCE(ct.name_ru, ''), c.country_code,
-                   c.country_key, c.division_id, c.division_name, c.level, c.reputation,
+                   c.country_key, cp.division_id, cp.name, c.level, c.reputation,
                    c.strength, c.logo_url, c.stadium_name, c.stadium_capacity, c.coach
-            FROM clubs c
+            FROM competition_clubs cc
+            INNER JOIN competitions cp ON cp.id = cc.competition_id
+            INNER JOIN clubs c ON c.id = cc.club_id
             LEFT JOIN countries ct ON ct.country_key = c.country_key
-            ORDER BY COALESCE(ct.name_ru, c.country_code), c.division_id, c.name
+            WHERE cp.team_count > 1
+              AND LOWER(cp.division_id) NOT LIKE '%semdiv%'
+            ORDER BY COALESCE(ct.name_ru, c.country_code), cp.tier, cp.name, cc.ordinal
         """.trimIndent()
         val result = ArrayList<Club>(5000)
         db.rawQuery(sql, null).use { cursor ->
@@ -69,13 +75,10 @@ object FootballDataRepository {
                 val divisionId = cursor.getString(6).orEmpty()
                 val rawDivision = cursor.getString(7).orEmpty()
                 val division = divisionLabel(countryKey, divisionId, rawDivision)
-                val teamOrdinal = cursor.getInt(15)
-                val teamCount = cursor.getInt(16)
-                val groupSize = if (teamCount in 41..60) 24 else 20
-                val groupLabel = if (teamCount > 40) " • Группа " + (teamOrdinal / groupSize + 1) else ""
-                val league = country + " • " + if (divisionId.isBlank()) "Без дивизиона" else division + groupLabel
+                val league = "$country • $division"
                 val level = cursor.getInt(8)
                 val reputation = cursor.getInt(9)
+                // This is the source club-strength value (50–93), not a generated placeholder.
                 val rating = cursor.getInt(10).coerceIn(40, 96)
                 val budget = budgetFor(level, reputation)
                 result += Club(
