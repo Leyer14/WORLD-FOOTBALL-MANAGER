@@ -118,6 +118,15 @@ fun WfmApp() {
         mutableStateOf(if (prefs.contains("squad")) TransferEngine.deserialize(prefs.getString("squad", null))
             else selectedClub?.let { TransferEngine.initialSquad(it) } ?: emptyList())
     }
+    var slotAssignments by remember(selectedClub?.name, formation) {
+        mutableStateOf(run {
+            val saved = FormationEngine.deserialize(prefs.getString("slot_assignments", null))
+            val validIds = squad.map { it.id }.toSet()
+            val filtered = saved.filterValues { it in validIds }
+            if (filtered.size == 11 && FormationEngine.slots(formation).all { it.key in filtered }) filtered
+            else FormationEngine.defaultAssignments(squad, formation)
+        })
+    }
     var startingEleven by remember(selectedClub?.name) {
         mutableStateOf(prefs.getString("starting_eleven", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet()
             .ifEmpty { squad.take(11).map { it.id }.toSet() })
@@ -184,7 +193,7 @@ fun WfmApp() {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, lastMatchEvents,
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
-                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven, mentality, pressing, tempo)
+                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven, mentality, pressing, tempo, slotAssignments)
                                     lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" }
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
@@ -342,6 +351,14 @@ fun WfmApp() {
                             "Таблица" -> LeagueScreen(selectedClub!!, standings, week)
                             "Тактика" -> TacticsScreen(
                                 formation = formation,
+                                squad = squad,
+                                assignments = slotAssignments,
+                                onAssignment = { next ->
+                                    slotAssignments = next
+                                    startingEleven = next.values.toSet()
+                                    prefs.edit().putString("slot_assignments", FormationEngine.serialize(next))
+                                        .putString("starting_eleven", startingEleven.joinToString(";")).apply()
+                                },
                                 mentality = mentality,
                                 pressing = pressing,
                                 tempo = tempo,
@@ -847,6 +864,9 @@ fun AcademyScreen(
 @Composable
 fun TacticsScreen(
     formation: String,
+    squad: List<CareerPlayer>,
+    assignments: Map<String, String>,
+    onAssignment: (Map<String, String>) -> Unit,
     mentality: String,
     pressing: String,
     tempo: String,
@@ -869,6 +889,34 @@ fun TacticsScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
+        SectionTitle("СТАРТОВЫЕ 11 • РАССТАНОВКА")
+        Text("Назначь футболиста на каждую позицию. Травмированные и дисквалифицированные недоступны.", color = Muted, fontSize = 10.sp)
+        FormationEngine.slots(formation).forEach { slot ->
+            var expanded by remember(slot.key, formation) { mutableStateOf(false) }
+            val chosen = squad.firstOrNull { it.id == assignments[slot.key] }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 5.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { expanded = true }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(slot.label.uppercase(), color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(chosen?.name ?: "Не назначен", color = Color.White, fontSize = 12.sp)
+                        Text(chosen?.let { "${it.position} • рейтинг ${it.rating}" } ?: "Нужен игрок", color = Muted, fontSize = 10.sp)
+                    }
+                    Icon(Icons.Default.ExpandMore, null, tint = Green)
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        squad.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 &&
+                            (it.id !in assignments.values || it.id == assignments[slot.key]) }
+                            .sortedWith(compareByDescending<CareerPlayer> { it.position in slot.accepted }.thenByDescending { it.rating })
+                            .forEach { player ->
+                                DropdownMenuItem(text = { Text("${player.name} • ${player.position} • ${player.rating}") },
+                                    onClick = { onAssignment(assignments + (slot.key to player.id)); expanded = false })
+                            }
+                    }
+                }
+            }
+        }
+        Text("Соответствие позиции учитывается в силе команды при симуляции матча.", color = Muted, fontSize = 10.sp,
+            modifier = Modifier.padding(top = 6.dp))
         TacticalChoice("МЕНТАЛИТЕТ", mentality, listOf("Оборонительный", "Сбалансированная", "Атакующий"), onMentality)
         TacticalChoice("ИНТЕНСИВНОСТЬ ПРЕССИНГА", pressing, listOf("Низкий", "Средний", "Высокий"), onPressing)
         TacticalChoice("ТЕМП ИГРЫ", tempo, listOf("Медленный", "Стандартный", "Высокий"), onTempo)
