@@ -16,11 +16,12 @@ object PlayerProgression {
         selectedIds: Set<String> = emptySet(),
         highIntensity: Boolean = false,
         injuredIds: Set<String> = emptySet(),
-        redCardPlayerId: String? = null
+        redCardPlayerId: String? = null,
+        substituteIds: Set<String> = emptySet()
     ): PlayerProgressReport {
         val active = (if (selectedIds.isEmpty()) players else players.filter { it.id in selectedIds })
             .filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
-        val activeIds = active.map { it.id }.toSet()
+        val activeIds = active.map { it.id }.toSet() + substituteIds
         val redCardId = redCardPlayerId ?: if (redCard && active.isNotEmpty()) {
             active[Random(week.toLong() * 31337L).nextInt(active.size)].id
         } else null
@@ -43,8 +44,10 @@ object PlayerProgression {
                 }
             } else {
                 val isActive = player.id in activeIds
+                val isSubstitute = player.id in substituteIds
                 val fatigueCost = if (highIntensity) 11 else 7
-                val fitness = if (isActive) (player.fitness - fatigueCost).coerceAtLeast(40)
+                val actualFatigue = if (isSubstitute) 3 else fatigueCost
+                val fitness = if (isActive) (player.fitness - actualFatigue).coerceAtLeast(40)
                     else (player.fitness + 5).coerceAtMost(100)
                 val random = Random(player.id.hashCode().toLong() xor week.toLong() * 65537L)
                 val injuryChance = (if (fitness < 60) 8 else 3) + if (highIntensity && isActive) 2 else 0
