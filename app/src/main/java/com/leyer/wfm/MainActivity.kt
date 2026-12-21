@@ -55,6 +55,28 @@ private fun saveTrainer(context: Context, t: Trainer) {
 
 private val clubs = ClubDatabase.clubs
 
+private fun resolveSavedClub(savedName: String?): Club? {
+    if (savedName.isNullOrBlank()) return null
+    val aliases = mapOf(
+        "Manchester City" to "Manchester City FC",
+        "Liverpool" to "Liverpool FC",
+        "Arsenal" to "Arsenal FC",
+        "Real Madrid" to "Real Madrid CF",
+        "Barcelona" to "FC Barcelona",
+        "Atlético Madrid" to "Club Atlético de Madrid",
+        "Inter" to "FC Internazionale Milano",
+        "Juventus" to "Juventus FC",
+        "Bayern München" to "FC Bayern München",
+        "Paris Saint-Germain" to "Paris Saint-Germain FC",
+        "Ajax" to "AFC Ajax",
+        "Inter Miami" to "Inter Miami CF",
+        "Шахтёр" to "Шахтёр Донецк",
+        "Динамо Киев" to "Динамо Киев"
+    )
+    val canonical = aliases[savedName] ?: savedName
+    return clubs.firstOrNull { it.name == canonical }
+}
+
 private val samplePlayers = listOf(
     Player("Вратарь", "ВР", 27, 78), Player("Правый защитник", "ПЗ", 25, 80),
     Player("Центральный защитник", "ЦЗ", 28, 84), Player("Центральный защитник", "ЦЗ", 24, 82),
@@ -78,7 +100,7 @@ fun WfmApp() {
     val context = LocalContext.current
     var trainer by remember { mutableStateOf(loadTrainer(context)) }
     val prefs = remember { context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE) }
-    var selectedClub by remember { mutableStateOf(clubs.firstOrNull { it.name == prefs.getString("club_name", null) }) }
+    var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_name", null))) }
     var tab by remember { mutableStateOf("Клуб") }
     var week by remember { mutableIntStateOf(prefs.getInt("week", 1)) }
     var wins by remember { mutableIntStateOf(prefs.getInt("wins", 0)) }
