@@ -1,0 +1,49 @@
+package com.leyer.wfm
+
+import kotlin.random.Random
+
+data class PlayerProgressReport(
+    val players: List<CareerPlayer>,
+    val events: List<String>
+)
+
+object PlayerProgression {
+    fun afterMatch(players: List<CareerPlayer>, week: Int, trainer: Trainer): PlayerProgressReport {
+        val activeIds = players.filter { it.injuryWeeks == 0 }.take(11).map { it.id }.toSet()
+        val events = mutableListOf<String>()
+        val updated = players.map { player ->
+            if (player.injuryWeeks > 0) {
+                val remaining = (player.injuryWeeks - 1).coerceAtLeast(0)
+                player.copy(
+                    injuryWeeks = remaining,
+                    fitness = (player.fitness + 12).coerceAtMost(100)
+                ).also {
+                    if (remaining == 0) events += "${player.name} вернулся после травмы"
+                }
+            } else {
+                val isActive = player.id in activeIds
+                val fitness = if (isActive) (player.fitness - 7).coerceAtLeast(45)
+                    else (player.fitness + 5).coerceAtMost(100)
+                val random = Random(player.id.hashCode().toLong() xor week.toLong() * 65537L)
+                val injuryChance = if (fitness < 60) 8 else 3
+                val injury = isActive && random.nextInt(100) < injuryChance
+                val development = player.age <= 22 && week % if (trainer.specialty == "Развитие молодёжи") 7 == 0 else 10 == 0
+                val newRating = (player.rating + if (development) 1 else 0).coerceAtMost(95)
+                if (injury) {
+                    val weeks = random.nextInt(1, 5)
+                    events += "Травма: ${player.name} пропустит ${weeks} тур."
+                    player.copy(fitness = fitness, injuryWeeks = weeks, rating = newRating,
+                        experience = player.experience + if (isActive) 1 else 0)
+                } else {
+                    if (development && newRating > player.rating) events += "${player.name} улучшил рейтинг до $newRating"
+                    player.copy(
+                        fitness = fitness,
+                        rating = newRating,
+                        experience = player.experience + if (isActive) 1 else 0
+                    )
+                }
+            }
+        }
+        return PlayerProgressReport(updated, events)
+    }
+}
