@@ -104,6 +104,9 @@ fun WfmApp() {
     var lastResult by remember { mutableStateOf(prefs.getString("last_result", "Сезон ещё не начат") ?: "Сезон ещё не начат") }
     var lastMatchEvents by remember { mutableStateOf(prefs.getString("last_match_events", "").orEmpty().split("||").filter { it.isNotBlank() }) }
     var formation by remember { mutableStateOf(prefs.getString("formation", "4-3-3") ?: "4-3-3") }
+    var mentality by remember { mutableStateOf(prefs.getString("mentality", "Сбалансированная") ?: "Сбалансированная") }
+    var pressing by remember { mutableStateOf(prefs.getString("pressing", "Средний") ?: "Средний") }
+    var tempo by remember { mutableStateOf(prefs.getString("tempo", "Стандартный") ?: "Стандартный") }
     var morale by remember { mutableIntStateOf(prefs.getInt("morale", 82)) }
     var standings by remember {
         mutableStateOf(LeagueEngine.deserialize(prefs.getString("standings", null)).ifEmpty {
@@ -181,7 +184,7 @@ fun WfmApp() {
                             "Клуб" -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, lastMatchEvents,
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
-                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven)
+                                    val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven, mentality, pressing, tempo)
                                     lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" }
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
@@ -239,6 +242,7 @@ fun WfmApp() {
                                     prefs.edit().putInt("week", week).putInt("season", season).putInt("wins", wins).putInt("draws", draws)
                                         .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
                                         .putString("last_result", lastResult).putString("last_match_events", lastMatchEvents.joinToString("||")).putString("formation", formation)
+                                        .putString("mentality", mentality).putString("pressing", pressing).putString("tempo", tempo)
                                         .putString("standings", LeagueEngine.serialize(standings))
                                         .putString("squad", TransferEngine.serialize(squad))
                                         .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups))
@@ -335,7 +339,16 @@ fun WfmApp() {
                                 }
                             )
                             "Таблица" -> LeagueScreen(selectedClub!!, standings, week)
-                            "Тактика" -> TacticsScreen(formation, { formation = it })
+                            "Тактика" -> TacticsScreen(
+                                formation = formation,
+                                mentality = mentality,
+                                pressing = pressing,
+                                tempo = tempo,
+                                onFormation = { formation = it; prefs.edit().putString("formation", it).apply() },
+                                onMentality = { mentality = it; prefs.edit().putString("mentality", it).apply() },
+                                onPressing = { pressing = it; prefs.edit().putString("pressing", it).apply() },
+                                onTempo = { tempo = it; prefs.edit().putString("tempo", it).apply() }
+                            )
                             "Финансы" -> FinanceScreen(selectedClub!!, transferBudgetM, wageBillK, wageLimitK, squad.size)
                             "Тренер" -> TrainerProfileScreen(trainer!!, onChange = {
                                 context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE).edit().clear().apply()
@@ -831,23 +844,56 @@ fun AcademyScreen(
 }
 
 @Composable
-fun TacticsScreen(formation: String, onFormation: (String) -> Unit) {
+fun TacticsScreen(
+    formation: String,
+    mentality: String,
+    pressing: String,
+    tempo: String,
+    onFormation: (String) -> Unit,
+    onMentality: (String) -> Unit,
+    onPressing: (String) -> Unit,
+    onTempo: (String) -> Unit
+) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         SectionTitle("ТАКТИЧЕСКАЯ СХЕМА")
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         listOf("4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "5-3-2").forEach { shape ->
             Card(colors = CardDefaults.cardColors(containerColor = if (formation == shape) Color(0xFF263B31) else Panel),
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
                     .clickable { onFormation(shape) }) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(shape, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(shape, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     if (formation == shape) Icon(Icons.Default.CheckCircle, null, tint = Green)
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        SectionTitle("УСТАНОВКА")
-        Text("Сбалансированная • Средний прессинг • Быстрые атаки", color = Muted, modifier = Modifier.padding(top = 10.dp))
+        Spacer(Modifier.height(12.dp))
+        TacticalChoice("МЕНТАЛИТЕТ", mentality, listOf("Оборонительный", "Сбалансированная", "Атакующий"), onMentality)
+        TacticalChoice("ИНТЕНСИВНОСТЬ ПРЕССИНГА", pressing, listOf("Низкий", "Средний", "Высокий"), onPressing)
+        TacticalChoice("ТЕМП ИГРЫ", tempo, listOf("Медленный", "Стандартный", "Высокий"), onTempo)
+        Text("Настройки влияют на владение, количество ударов, результативность и риск пропустить контратаку. Высокий прессинг и темп повышают нагрузку на игроков.",
+            color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
+private fun TacticalChoice(title: String, selected: String, options: List<String>, onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Text(title, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = selected == option,
+                    onClick = { onSelect(option) },
+                    label = { Text(option, fontSize = 10.sp) },
+                    modifier = Modifier.weight(1f),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF263B31),
+                        selectedLabelColor = Green
+                    )
+                )
+            }
+        }
     }
 }
 
