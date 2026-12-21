@@ -1,8 +1,7 @@
 package com.leyer.wfm
 
 import kotlin.math.ceil
-import kotlin.math.log2
-import kotlin.math.pow
+import kotlin.math.ln
 
 data class CalendarMatchday(
     val round: Int,
@@ -11,12 +10,17 @@ data class CalendarMatchday(
 )
 
 object SeasonCalendarEngine {
-    fun scheduledCupRound(cup: CupState, seasonRounds: Int): Int {
-        val totalRounds = seasonRounds.coerceAtLeast(1)
-        val originalEntrants = (cup.teams.size.toDouble() *
-            2.0.pow((cup.round - 1).coerceIn(0, 20))).coerceAtLeast(2.0)
-        val cupRounds = ceil(log2(originalEntrants)).toInt().coerceAtLeast(1)
-        return ceil(cup.round.toDouble() * totalRounds / cupRounds).toInt().coerceIn(1, totalRounds)
+    private fun totalCupRounds(teamCount: Int): Int {
+        if (teamCount < 2) return 0
+        return ceil(ln(teamCount.toDouble()) / ln(2.0)).toInt().coerceAtLeast(1)
+    }
+
+    private fun scheduledCupRound(cup: CupState, seasonRounds: Int): Int {
+        val totalRounds = totalCupRounds(cup.teams.size)
+        if (totalRounds == 0) return Int.MAX_VALUE
+        val completedRounds = (cup.round - 1).coerceIn(0, totalRounds - 1)
+        return ceil((completedRounds + 1).toDouble() * seasonRounds.coerceAtLeast(totalRounds) / totalRounds)
+            .toInt().coerceIn(1, seasonRounds.coerceAtLeast(1))
     }
 
     fun cupRoundDue(cup: CupState, leagueRound: Int, seasonRounds: Int): Boolean {
@@ -27,11 +31,9 @@ object SeasonCalendarEngine {
     fun matchday(club: Club, round: Int, seasonRounds: Int, cups: List<CupState>): CalendarMatchday {
         val teams = ClubDatabase.clubs.filter { it.league == club.league }.map { it.name }
         val fixtures = LeagueEngine.fixturesForRound(teams, round)
-        val cupEvents = cups.filter { it.champion.isBlank() && it.teams.size > 1 }.mapNotNull { cup ->
-            if (round == scheduledCupRound(cup, seasonRounds)) {
-                "${cup.name}: ${cup.teams.size} команд • следующий раунд"
-            } else null
-        }
+        val cupEvents = cups.filter { it.champion.isBlank() && it.teams.size > 1 }
+            .filter { round >= scheduledCupRound(it, seasonRounds) }
+            .map { "${it.name}: ${it.teams.size} команд • следующий раунд" }
         return CalendarMatchday(round, fixtures, cupEvents)
     }
 
