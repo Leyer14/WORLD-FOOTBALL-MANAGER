@@ -321,7 +321,7 @@ fun WfmApp() {
                                 trainer = null
                                 selectedClub = null
                             })
-                            else -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale,
+                            else -> ClubHome(selectedClub!!, points, wins, draws, losses, lastResult, morale, lastMatchEvents,
                                 trainer!!.firstName + " " + trainer!!.lastName, onPlay = { week++ })
                         }
                     }
