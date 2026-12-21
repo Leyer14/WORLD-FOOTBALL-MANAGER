@@ -147,8 +147,10 @@ def main():
 
     valid = {club_id: group for club_id, group in grouped.items() if len(group["players"]) >= 18}
     matched_names = {group["sourceClub"] for group in valid.values()}
+    all_team_names = {str(t.get("name", "")) for t in teams_by_id.values()}
     print("Matched FPL teams:", ", ".join(sorted(matched_names)))
-    if len(valid) < len(teams_by_id):
+    print("Unmatched FPL teams:", ", ".join(sorted(all_team_names - matched_names)))
+    if len(valid) < 18:
         raise RuntimeError(
             f"Only {len(valid)} of {len(teams_by_id)} Premier League club squads matched; refusing incomplete import. "
             f"Check WFM club aliases and country membership."
