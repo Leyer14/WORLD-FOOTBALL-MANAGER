@@ -103,18 +103,32 @@ object FootballDataRepository {
 
     fun loadSquad(context: Context, clubId: String): List<CareerPlayer> {
         val db = open(context) ?: return emptyList()
+        // Start with the curated club_roster order, then complete gaps from players.team_id.
+        // Several clubs have fewer roster rows than their actual player records in the database.
         val sql = """
+            WITH squad_ids AS (
+                SELECT player_id, ordinal AS sort_order, 0 AS source_order
+                FROM club_roster
+                WHERE club_id = ?
+                UNION ALL
+                SELECT p.id, 100000 - COALESCE(p.rating, 0) AS sort_order, 1 AS source_order
+                FROM players p
+                WHERE p.team_id = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM club_roster r
+                      WHERE r.club_id = ? AND r.player_id = p.id
+                  )
+            )
             SELECT p.id, p.name, p.position, p.age, p.rating, p.team_id,
                    COALESCE(c.name, ''), p.nationality, p.photo_url, p.birth_date, p.foot, p.height_cm
-            FROM club_roster r
-            INNER JOIN players p ON p.id = r.player_id
+            FROM squad_ids s
+            INNER JOIN players p ON p.id = s.player_id
             LEFT JOIN clubs c ON c.id = p.team_id
-            WHERE r.club_id = ?
-            ORDER BY r.ordinal
+            ORDER BY s.source_order, s.sort_order, p.rating DESC, p.name
             LIMIT 30
         """.trimIndent()
         val result = ArrayList<CareerPlayer>(30)
-        db.rawQuery(sql, arrayOf(clubId)).use { cursor ->
+        db.rawQuery(sql, arrayOf(clubId, clubId, clubId)).use { cursor ->
             while (cursor.moveToNext()) result += cursor.toCareerPlayer()
         }
         return result
