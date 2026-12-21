@@ -6,7 +6,6 @@ import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.GZIPInputStream
 import org.json.JSONObject
 
 /**
@@ -26,7 +25,7 @@ object FootballDataRepository {
         verifiedSquadCache[clubId]?.let { return it }
         val root = verifiedSquadRoot ?: synchronized(verifiedSquadLock) {
             verifiedSquadRoot ?: runCatching {
-                GZIPInputStream(context.assets.open("verified_squads_2026_27.json.gz"))
+                context.assets.open("verified_squads_2026_27.json")
                     .bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
             }.getOrNull()?.also { verifiedSquadRoot = it }
         } ?: return emptyList()
