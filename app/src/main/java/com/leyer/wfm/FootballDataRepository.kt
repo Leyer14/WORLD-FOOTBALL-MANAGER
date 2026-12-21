@@ -5,11 +5,10 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.io.FileOutputStream
-import java.util.zip.GZIPInputStream
 
 /**
  * Read-only adapter for the WFM 2027 football database.
- * The compressed database is supplied as app/src/main/assets/football_data_2027.db.gz.
+ * The database is supplied as app/src/main/assets/football_data_2027.db.gz and unpacked by Android's asset merger.
  * If the optional asset is absent, WFM keeps using its built-in fallback data.
  */
 object FootballDataRepository {
@@ -27,10 +26,8 @@ object FootballDataRepository {
                 if (!parent.exists() && !parent.mkdirs()) return null
                 val temporary = File(parent, DATABASE_NAME + ".tmp")
                 runCatching {
-                    context.assets.open("football_data_2027.db.gz").use { compressed ->
-                        GZIPInputStream(compressed).use { input ->
-                            FileOutputStream(temporary).use { output -> input.copyTo(output) }
-                        }
+                    context.assets.open("football_data_2027.db").use { input ->
+                        FileOutputStream(temporary).use { output -> input.copyTo(output) }
                     }
                     if (temporary.length() < 1_000_000L) error("football database asset is incomplete")
                     if (file.exists()) file.delete()
