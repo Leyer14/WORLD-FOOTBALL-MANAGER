@@ -202,6 +202,11 @@ fun WfmApp() {
     var transferBudgetM by remember(selectedClub?.id) {
         mutableIntStateOf(selectedClub?.let { prefs.getInt("transfer_budget_" + it.id, it.budget) } ?: 25)
     }
+    var operations by remember(selectedClub?.id) {
+        mutableStateOf(selectedClub?.let { club ->
+            ClubOperationsEngine.deserialize(prefs.getString("club_operations_${club.id}", null), ClubOperationsEngine.initial(club))
+        } ?: ClubOperationsEngine.empty())
+    }
     val wageBillK = squad.sumOf { it.wageK }
     val wageLimitK = 4000
     var scoutPlayers by remember { mutableStateOf(emptyList<ScoutPlayer>()) }
@@ -305,6 +310,7 @@ fun WfmApp() {
                 )
                 selectedClub == null -> ClubPicker(onSelect = { chosenClub ->
                     selectedClub = chosenClub
+                    operations = ClubOperationsEngine.deserialize(prefs.getString("club_operations_${chosenClub.id}", null), ClubOperationsEngine.initial(chosenClub))
                     activeLeagues = activeLeagues + chosenClub.league
                     prefs.edit().putString("active_leagues", activeLeagues.joinToString("||")).apply()
                     standings = LeagueEngine.initial(clubs.filter { c -> c.league == chosenClub.league }.map { c -> c.name })
@@ -353,7 +359,7 @@ fun WfmApp() {
                                         selectedIds = startingEleven,
                                         highIntensity = pressing == "Высокий" || tempo == "Высокий"
                                     )
-                                    squad = progression.players
+                                    squad = ClubOperationsEngine.applyTraining(progression.players, operations, week)
                                     standings = LeagueEngine.applyRound(
                                         standings,
                                         clubs.filter { it.league == selectedClub!!.league }.map { it.name },
@@ -385,6 +391,7 @@ fun WfmApp() {
                                     if (a > b) { wins++; points += 3; morale = (morale + 2).coerceAtMost(100) }
                                     else if (a == b) { draws++; points++; morale = (morale + 1).coerceAtMost(100) }
                                     else { losses++; morale = (morale - 3).coerceAtLeast(30) }
+                                    operations = ClubOperationsEngine.advanceWeek(operations, selectedClub!!, a, b, squad, week)
                                     val reputationChange = when { a > b -> 2; a == b -> 0; else -> -2 }
                                     trainer = trainer!!.copy(reputation = (trainer!!.reputation + reputationChange).coerceIn(0, 100))
                                     saveTrainer(context, trainer!!)
@@ -436,6 +443,7 @@ fun WfmApp() {
                                         .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups))
                                         .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
                                         .putString("season_history", seasonHistory.joinToString("||"))
+                                        .putString("club_operations_${selectedClub!!.id}", ClubOperationsEngine.serialize(operations))
                                         .putString("player_stats_${selectedClub!!.name.hashCode()}_$season", PlayerSeasonStats.serialize(playerSeasonStats)).apply()
                                 })
                             "Состав" -> SquadScreen(
@@ -559,6 +567,25 @@ fun WfmApp() {
                                 onTempo = { tempo = it; prefs.edit().putString("tempo", it).apply() }
                             )
                             "Финансы" -> FinanceScreen(selectedClub!!, transferBudgetM, wageBillK, wageLimitK, squad.size)
+                            "Управление" -> ClubOperationsScreen(
+                                state = operations,
+                                onStateChange = { next ->
+                                    operations = next
+                                    prefs.edit().putString("club_operations_${selectedClub!!.id}", ClubOperationsEngine.serialize(next)).apply()
+                                },
+                                onHire = { role ->
+                                    operations = ClubOperationsEngine.hire(operations, role)
+                                    prefs.edit().putString("club_operations_${selectedClub!!.id}", ClubOperationsEngine.serialize(operations)).apply()
+                                },
+                                onDismiss = { staffId ->
+                                    operations = ClubOperationsEngine.dismiss(operations, staffId)
+                                    prefs.edit().putString("club_operations_${selectedClub!!.id}", ClubOperationsEngine.serialize(operations)).apply()
+                                },
+                                onUpgrade = {
+                                    operations = ClubOperationsEngine.upgradeFacility(operations)
+                                    prefs.edit().putString("club_operations_${selectedClub!!.id}", ClubOperationsEngine.serialize(operations)).apply()
+                                }
+                            )
                             "Статистика" -> PlayerSeasonStatsScreen(playerSeasonStats, season)
                             "Тренер" -> TrainerProfileScreen(trainer!!, onChange = {
                                 context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE).edit().clear().apply()
@@ -570,7 +597,7 @@ fun WfmApp() {
                         }
                     }
                     val primaryTabs = listOf("Клуб", "Состав", "Тактика", "Трансферы")
-                    val secondaryTabs = listOf("Академия", "Кубки", "История", "Таблица", "Статистика", "Финансы", "Тренер")
+                    val secondaryTabs = listOf("Академия", "Кубки", "История", "Таблица", "Статистика", "Финансы", "Управление", "Тренер")
                     NavigationBar(containerColor = Panel, contentColor = Green) {
                         primaryTabs.forEach { item ->
                             NavigationBarItem(
@@ -1616,5 +1643,100 @@ fun PlayerSeasonStatsScreen(stats: List<PlayerSeasonStat>, season: Int) {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+fun ClubOperationsScreen(
+    state: ClubOperationsState,
+    onStateChange: (ClubOperationsState) -> Unit,
+    onHire: (String) -> Unit,
+    onDismiss: (String) -> Unit,
+    onUpgrade: () -> Unit
+) {
+    val roles = listOf("Ассистент", "Скаут", "Тренер", "Физиотерапевт", "Тренер вратарей")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("УПРАВЛЕНИЕ КЛУБОМ")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("ФИНАНСОВЫЙ РЕЗЕРВ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("€${state.cashM} млн", color = Green, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column { Text("Доход / тур", color = Muted, fontSize = 10.sp); Text("+€${state.weeklyIncomeM}м", color = Green, fontWeight = FontWeight.Bold) }
+                    Column { Text("Расход / тур", color = Muted, fontSize = 10.sp); Text("−€${state.weeklyCostsM}м", color = Color(0xFFFF9B80), fontWeight = FontWeight.Bold) }
+                    Column { Text("Доверие совета", color = Muted, fontSize = 10.sp); Text("${state.boardConfidence}%", color = Color.White, fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(progress = { (state.boardConfidence / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(7.dp), color = if (state.boardConfidence >= 50) Green else Color(0xFFFF9B80), trackColor = Color(0xFF2A3933))
+            }
+        }
+        SectionTitle("ТРЕНИРОВОЧНЫЙ ПРОЦЕСС")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Text("Направление подготовки", color = Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Баланс", "Атака", "Оборона").forEach { focus -> FilterChip(selected = state.trainingFocus == focus, onClick = { onStateChange(state.copy(trainingFocus = focus)) }, label = { Text(focus, fontSize = 10.sp) }) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Контроль мяча", "Физика", "Восстановление").forEach { focus -> FilterChip(selected = state.trainingFocus == focus, onClick = { onStateChange(state.copy(trainingFocus = focus)) }, label = { Text(focus, fontSize = 9.sp) }) }
+                }
+                Spacer(Modifier.height(7.dp))
+                Text("Интенсивность", color = Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("Низкая", "Средняя", "Высокая").forEach { level -> FilterChip(selected = state.trainingIntensity == level, onClick = { onStateChange(state.copy(trainingIntensity = level)) }, label = { Text(level, fontSize = 10.sp) }) }
+                }
+                Text("План влияет на развитие молодых игроков и физическую готовность состава после каждого тура.", color = Muted, fontSize = 10.sp)
+            }
+        }
+        SectionTitle("ТРЕНЕРСКИЙ ШТАБ • ${state.staff.size}/8")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                state.staff.forEach { member ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(member.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text("${member.role} • Качество ${member.quality} • €${member.wageK}к/нед.", color = Muted, fontSize = 10.sp)
+                        }
+                        TextButton(onClick = { onDismiss(member.id) }) { Text("Уволить", color = Color(0xFFFF9B80), fontSize = 10.sp) }
+                    }
+                    Divider(color = Color(0xFF293541))
+                }
+                Text("Нанять специалиста", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    roles.take(3).forEach { role -> TextButton(onClick = { onHire(role) }, enabled = state.staff.size < 8 && state.cashM >= 2) { Text("+ $role", color = Green, fontSize = 9.sp) } }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    roles.drop(3).forEach { role -> TextButton(onClick = { onHire(role) }, enabled = state.staff.size < 8 && state.cashM >= 2) { Text("+ $role", color = Green, fontSize = 9.sp) } }
+                }
+            }
+        }
+        SectionTitle("ИНФРАСТРУКТУРА • УРОВЕНЬ ${state.facilityLevel}/5")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Тренировочная база", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Стоимость улучшения: €${15 * state.facilityLevel} млн.", color = Muted, fontSize = 10.sp)
+                }
+                Button(onClick = onUpgrade, enabled = state.facilityLevel < 5 && state.cashM >= 15 * state.facilityLevel, colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg)) { Text("УЛУЧШИТЬ", fontSize = 9.sp) }
+            }
+        }
+        SectionTitle("ЦЕЛИ СОВЕТА ДИРЕКТОРОВ")
+        state.objectives.forEach { objective ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(objective.title, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Text(if (objective.progress >= objective.target) "ВЫПОЛНЕНО" else "+€${objective.rewardM}м", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(progress = { (objective.progress.toFloat() / objective.target.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(6.dp), color = Green, trackColor = Color(0xFF2A3933))
+                    Text("${objective.progress} / ${objective.target}", color = Muted, fontSize = 9.sp)
+                }
+            }
+        }
+        SectionTitle("ПОСЛЕДНИЕ СОБЫТИЯ")
+        state.news.forEach { item -> Text("• $item", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp)) }
     }
 }
