@@ -233,8 +233,12 @@ fun WfmApp() {
                 val realMarket = withContext(Dispatchers.IO) { FootballDataRepository.loadMarket(context, club.id) }
                 transferMarket = TransferEngine.initialMarket(realMarket)
             }
-            if (prefs.getString("standings", null).isNullOrBlank()) {
-                standings = LeagueEngine.initial(clubs.filter { it.league == club.league }.map { it.name })
+            val leagueTeams = clubs.filter { it.league == club.league }.map { it.name }
+            val savedStandings = LeagueEngine.deserialize(prefs.getString("standings", null))
+            if (savedStandings.isEmpty() || savedStandings.map { it.team }.toSet() != leagueTeams.toSet()) {
+                // Refresh a table created from the old incomplete fallback league list.
+                standings = LeagueEngine.initial(leagueTeams)
+                prefs.edit().putString("standings", LeagueEngine.serialize(standings)).apply()
             }
         }
         scoutPlayers = withContext(Dispatchers.IO) { PlayerDatabase.load(context) }
