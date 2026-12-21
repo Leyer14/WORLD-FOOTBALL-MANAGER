@@ -16,7 +16,11 @@ data class MatchReport(
 object CareerEngine {
 
 
-    fun play(club: Club, formation: String, trainer: Trainer, morale: Int, week: Int, squad: List<CareerPlayer> = emptyList(), season: Int = 1, startingIds: Set<String> = emptySet()): MatchReport {
+    fun play(
+        club: Club, formation: String, trainer: Trainer, morale: Int, week: Int,
+        squad: List<CareerPlayer> = emptyList(), season: Int = 1, startingIds: Set<String> = emptySet(),
+        mentality: String = "Сбалансированная", pressing: String = "Средний", tempo: String = "Стандартный"
+    ): MatchReport {
         val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L xor season.toLong() * 104729L
         val random = Random(seed)
         val opponent = LeagueEngine.opponentFor(club, week)
@@ -43,7 +47,11 @@ object CareerEngine {
             "Прямой футбол" -> if (formation == "3-5-2") 1 else 0
             else -> 0
         }
-        val strength = (club.rating + tacticalBonus + coachBonus + reputationBonus + styleBonus + (morale - 70) / 10).coerceIn(45, 100)
+        val mentalityBonus = when (mentality) { "Атакующий" -> 2; "Оборонительный" -> -1; else -> 0 }
+        val pressingBonus = when (pressing) { "Высокий" -> 2; "Низкий" -> -1; else -> 0 }
+        val tempoBonus = when (tempo) { "Высокий" -> 1; "Медленный" -> -1; else -> 0 }
+        val strength = (club.rating + tacticalBonus + coachBonus + reputationBonus + styleBonus +
+            mentalityBonus + pressingBonus + tempoBonus + (morale - 70) / 10).coerceIn(45, 100)
         val available = (if (startingIds.isEmpty()) squad else squad.filter { it.id in startingIds })
             .filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
         val averageRating = available.takeIf { it.isNotEmpty() }?.map { it.rating }?.average()?.toInt() ?: club.rating
@@ -54,9 +62,14 @@ object CareerEngine {
         val diff = strengthWithSquad - opponentStrength
         val homeGoals = (random.nextInt(0, 3) + if (diff > 8) 1 else 0).coerceAtMost(5)
         val awayGoals = (random.nextInt(0, 3) + if (diff < -8) 1 else 0).coerceAtMost(5)
-        val possession = (50 + diff + random.nextInt(-12, 13)).coerceIn(25, 75)
-        val shots = (7 + diff / 4 + random.nextInt(0, 8)).coerceIn(2, 24)
-        val awayShots = (7 - diff / 4 + random.nextInt(0, 8)).coerceIn(2, 24)
+        val possessionBase = when (mentality) { "Оборонительный" -> -4; "Атакующий" -> 3; else -> 0 } +
+            when (tempo) { "Медленный" -> 3; "Высокий" -> -2; else -> 0 }
+        val possession = (50 + diff + possessionBase + random.nextInt(-12, 13)).coerceIn(25, 75)
+        val pressingRisk = if (pressing == "Высокий") 2 else if (pressing == "Низкий") -1 else 0
+        val shots = (7 + diff / 4 + if (mentality == "Атакующий") 2 else 0 +
+            if (tempo == "Высокий") 2 else 0 + random.nextInt(0, 8)).coerceIn(2, 26)
+        val awayShots = (7 - diff / 4 + pressingRisk + if (mentality == "Оборонительный") -1 else 0 +
+            random.nextInt(0, 8)).coerceIn(2, 26)
         val events = mutableListOf<MatchEvent>()
         val goalMinutes = (1..(homeGoals + awayGoals)).map { random.nextInt(4, 89) }.sorted()
         var homeScored = 0
@@ -66,6 +79,8 @@ object CareerEngine {
             if (home) { homeScored++; events += MatchEvent(minute, "⚽ Гол $homeScored — ${club.name}") }
             else { awayScored++; events += MatchEvent(minute, "⚽ Гол $awayScored — $opponent") }
         }
+        if (pressing == "Высокий" && random.nextInt(100) < 20) events += MatchEvent(random.nextInt(12, 78), "⚡ Высокий прессинг вынудил соперника ошибиться")
+        if (tempo == "Высокий" && random.nextInt(100) < 18) events += MatchEvent(random.nextInt(20, 82), "💨 Быстрая атака")
         if (random.nextInt(100) < 24) events += MatchEvent(random.nextInt(15, 86), "🟨 Жёлтая карточка")
         if (random.nextInt(100) < 7) events += MatchEvent(random.nextInt(20, 84), "🔴 Удаление")
         events += MatchEvent(90, "Матч завершён • Владение $possession% • Удары $shots:$awayShots")
