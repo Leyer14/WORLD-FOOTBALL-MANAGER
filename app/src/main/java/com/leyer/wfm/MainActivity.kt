@@ -367,7 +367,8 @@ fun WfmApp() {
                                         redCard = report.events.any { it.description.contains("🔴") },
                                         selectedIds = startingEleven,
                                         highIntensity = pressing == "Высокий" || tempo == "Высокий",
-                                        injuredIds = report.events.filter { it.kind == "injury" }.mapNotNull { it.playerId }.toSet()
+                                        injuredIds = report.events.filter { it.kind == "injury" }.mapNotNull { it.playerId }.toSet(),
+                                        redCardPlayerId = report.events.firstOrNull { it.kind == "red_card" }?.playerId
                                     )
                                     squad = ClubOperationsEngine.applyTraining(progression.players, operations, week)
                                     standings = LeagueEngine.applyRound(
