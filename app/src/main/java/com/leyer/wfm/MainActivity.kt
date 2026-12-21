@@ -175,7 +175,10 @@ fun WfmApp() {
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
                                     val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad)
-                                    val progression = PlayerProgression.afterMatch(squad, week, trainer!!)
+                                    val progression = PlayerProgression.afterMatch(
+                                        squad, week, trainer!!,
+                                        redCard = report.events.any { it.description.contains("🔴") }
+                                    )
                                     squad = progression.players
                                     standings = LeagueEngine.applyRound(
                                         standings,
@@ -600,9 +603,12 @@ fun SquadScreen(players: List<CareerPlayer>, onRenew: (CareerPlayer) -> Boolean)
                         Column(Modifier.weight(1f)) {
                             Text(player.name, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (player.injuryWeeks > 0) "Травма: ещё ${player.injuryWeeks} тур. • Форма ${player.fitness}%"
-                                else "${player.age} лет • Форма ${player.fitness}% • Контракт: ${player.contractYears} г.",
-                                color = if (player.injuryWeeks > 0) Color(0xFFE57373) else Muted, fontSize = 10.sp
+                                when {
+                                    player.injuryWeeks > 0 -> "Травма: ещё ${player.injuryWeeks} тур. • Форма ${player.fitness}%"
+                                    player.suspensionWeeks > 0 -> "Дисквалификация: ${player.suspensionWeeks} матч. • Форма ${player.fitness}%"
+                                    else -> "${player.age} лет • Форма ${player.fitness}% • Контракт: ${player.contractYears} г."
+                                },
+                                color = if (player.injuryWeeks > 0 || player.suspensionWeeks > 0) Color(0xFFE57373) else Muted, fontSize = 10.sp
                             )
                             if (player.contractYears <= 2) {
                                 TextButton(onClick = {
