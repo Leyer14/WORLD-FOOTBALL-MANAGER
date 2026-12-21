@@ -82,9 +82,18 @@ private fun resolveSavedClub(savedName: String?): Club? {
         "Динамо Киев" to "dinamokiev-ucr", "Dynamo Kyiv" to "dinamokiev-ucr"
     )
     val target = aliases[savedName] ?: savedName
+    val legacyNames = mapOf(
+        "Manchester City" to "Manchester City FC", "Liverpool" to "Liverpool FC",
+        "Arsenal" to "Arsenal FC", "Real Madrid" to "Real Madrid CF",
+        "Barcelona" to "FC Barcelona", "Atlético Madrid" to "Club Atlético de Madrid",
+        "Inter" to "FC Internazionale Milano", "Juventus" to "Juventus FC",
+        "Bayern München" to "FC Bayern München", "Paris Saint-Germain" to "Paris Saint-Germain FC",
+        "Ajax" to "AFC Ajax", "Inter Miami" to "Inter Miami CF"
+    )
     return clubs.firstOrNull { it.id.equals(target, ignoreCase = true) }
         ?: clubs.firstOrNull { it.name.equals(savedName, ignoreCase = true) }
         ?: clubs.firstOrNull { it.name.equals(target, ignoreCase = true) }
+        ?: clubs.firstOrNull { it.name.equals(legacyNames[savedName], ignoreCase = true) }
 }
 
 
@@ -140,7 +149,7 @@ fun WfmApp() {
             club?.let { LigaFootDatabase.loadSquad(context, it.id).ifEmpty { TransferEngine.initialSquad(it) } } ?: emptyList()
         })
     }
-    var slotAssignments by remember(selectedClub?.name, formation) {
+    var slotAssignments by remember(selectedClub?.id, formation) {
         mutableStateOf(run {
             val saved = FormationEngine.deserialize(prefs.getString("slot_assignments", null))
             val validIds = squad.map { it.id }.toSet()
@@ -149,7 +158,7 @@ fun WfmApp() {
             else FormationEngine.defaultAssignments(squad, formation)
         })
     }
-    var startingEleven by remember(selectedClub?.name) {
+    var startingEleven by remember(selectedClub?.id) {
         mutableStateOf(prefs.getString("starting_eleven", "").orEmpty().split(";").filter { it.isNotBlank() }.toSet()
             .ifEmpty { squad.take(11).map { it.id }.toSet() })
     }
