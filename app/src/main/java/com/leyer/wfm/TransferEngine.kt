@@ -38,7 +38,7 @@ object TransferEngine {
     private val positions = listOf("ВР","ПЗ","ЦЗ","ЦЗ","ЛЗ","ОП","ЦП","ЦП","АП","ПВ","НП","ЛВ","ВР","ЦЗ","ЦП","НП","ПЗ","ЛВ")
 
     fun initialSquad(club: Club, realPlayers: List<CareerPlayer> = emptyList()): List<CareerPlayer> {
-        if (realPlayers.isNotEmpty()) return realPlayers.distinctBy { it.id }.take(30)
+        if (realPlayers.isNotEmpty()) return realPlayers.distinctBy { it.id }.take(55)
         val random = Random(club.name.hashCode())
         return (0 until 18).map { index ->
             val age = random.nextInt(19, 34)
