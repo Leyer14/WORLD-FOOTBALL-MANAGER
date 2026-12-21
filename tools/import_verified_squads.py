@@ -24,6 +24,7 @@ ALIASES = {
     "newcastle united": "newcastle",
     "tottenham hotspur": "tottenham",
     "nottm forest": "nottingham forest",
+    "nott m forest": "nottingham forest",
     "leeds": "leeds united",
     "bournemouth": "afc bournemouth",
 }
