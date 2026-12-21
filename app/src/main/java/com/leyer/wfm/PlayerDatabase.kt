@@ -32,10 +32,10 @@ object PlayerDatabase {
     private val row = Regex("""^\s*(.+?),\s*([GDMF](?:\|[GDMF])?),\s*([^,]+),\s*b\.\s*(\d{1,2}\s+[A-Za-z]{3}\s+\d{4})""")
 
     fun load(context: Context): List<ScoutPlayer> =
-        LigaFootDatabase.searchPlayers(context, "", 700).ifEmpty { loadLegacy(context) }
+        FootballDataRepository.searchPlayers(context, "", 700).ifEmpty { loadLegacy(context) }
 
     fun search(context: Context, query: String, limit: Int = 700): List<ScoutPlayer> {
-        val result = LigaFootDatabase.searchPlayers(context, query, limit)
+        val result = FootballDataRepository.searchPlayers(context, query, limit)
         if (result.isNotEmpty()) return result
         val legacy = loadLegacy(context)
         return legacy.filter {
