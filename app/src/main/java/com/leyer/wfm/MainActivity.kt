@@ -194,7 +194,7 @@ fun WfmApp() {
 
     LaunchedEffect(context) {
         val importedClubs = withContext(Dispatchers.IO) {
-            runCatching { LigaFootDatabase.loadClubs(context) }.getOrDefault(emptyList())
+            runCatching { FootballDataRepository.loadClubs(context) }.getOrDefault(emptyList())
         }
         if (importedClubs.isNotEmpty()) {
             ClubDatabase.install(importedClubs)
@@ -207,7 +207,7 @@ fun WfmApp() {
             val savedSquad = prefs.getString("squad_" + club.id, null)
                 ?: if (oldClubId == club.id) prefs.getString("squad", null) else null
             if (savedSquad.isNullOrBlank() || TransferEngine.deserialize(savedSquad).isEmpty()) {
-                val realSquad = withContext(Dispatchers.IO) { LigaFootDatabase.loadSquad(context, club.id) }
+                val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, club.id) }
                 squad = TransferEngine.initialSquad(club, realSquad)
                 startingEleven = squad.take(11).map { it.id }.toSet()
                 slotAssignments = FormationEngine.defaultAssignments(squad, formation)
@@ -215,7 +215,7 @@ fun WfmApp() {
             val savedMarket = prefs.getString("transfer_market_" + club.id, null)
                 ?: if (oldClubId == club.id) prefs.getString("transfer_market", null) else null
             if (savedMarket.isNullOrBlank() || TransferEngine.deserialize(savedMarket).isEmpty()) {
-                val realMarket = withContext(Dispatchers.IO) { LigaFootDatabase.loadMarket(context, club.id) }
+                val realMarket = withContext(Dispatchers.IO) { FootballDataRepository.loadMarket(context, club.id) }
                 transferMarket = TransferEngine.initialMarket(realMarket)
             }
             if (prefs.getString("standings", null).isNullOrBlank()) {
@@ -242,9 +242,9 @@ fun WfmApp() {
                 }
                 selectedClub == null -> ClubPicker(onSelect = { selectedClub = it
                     standings = LeagueEngine.initial(clubs.filter { c -> c.league == it.league }.map { c -> c.name })
-                    squad = TransferEngine.initialSquad(it, LigaFootDatabase.loadSquad(context, it.id))
+                    squad = TransferEngine.initialSquad(it, FootballDataRepository.loadSquad(context, it.id))
                     startingEleven = squad.take(11).map { player -> player.id }.toSet()
-                    transferMarket = TransferEngine.initialMarket(LigaFootDatabase.loadMarket(context, it.id))
+                    transferMarket = TransferEngine.initialMarket(FootballDataRepository.loadMarket(context, it.id))
                     transferBudgetM = it.budget
                     academy = AcademyEngine.deserialize(prefs.getString("academy_${it.name.hashCode()}", null))
                         .ifEmpty { AcademyEngine.initial(it) }
@@ -1166,7 +1166,7 @@ fun TransferScreen(
         if (message.isNotBlank()) {
             Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
         }
-        Text("Рынок и скаутинг используют базу LigaFoot сезона 2027. Цены, зарплаты и сроки контрактов рассчитываются игровым движком WFM.", color = Muted, fontSize = 10.sp)
+        Text("Рынок и скаутинг используют расширенную базу клубов и футболистов сезона 2027. Цены, зарплаты и сроки контрактов рассчитываются игровым движком WFM.", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(6.dp))
         if (selected == "Скаутинг" || selected == "Наблюдение") {
             OutlinedTextField(
@@ -1203,7 +1203,7 @@ fun TransferScreen(
                     }
                 }
             }
-            Text("Источник: предоставленная сборка LigaFoot Manager 4.0.0 • база сезона 2027, обновление 16.12.2026. Составы могут требовать проверки.", color = Muted, fontSize = 9.sp)
+            Text("База сезона 2027 • составы и данные могут требовать проверки.", color = Muted, fontSize = 9.sp)
         } else if (selected == "Рынок") {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(market, key = { it.id }) { player ->
