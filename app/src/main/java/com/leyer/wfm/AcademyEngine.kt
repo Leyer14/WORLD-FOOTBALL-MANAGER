@@ -27,6 +27,44 @@ object AcademyEngine {
     // No synthetic youth intake is added when verified player records are unavailable.
     fun intake(club: Club, season: Int, existing: List<AcademyPlayer>): List<AcademyPlayer> = emptyList()
 
+    fun applyWeeklyTraining(
+        players: List<AcademyPlayer>,
+        operations: ClubOperationsState,
+        week: Int
+    ): List<AcademyPlayer> {
+        if (players.isEmpty()) return players
+        val coaching = operations.staff
+            .filter { it.role == "Тренер" || it.role == "Ассистент" }
+            .map { it.quality }.average().takeIf { !it.isNaN() }?.toInt() ?: 40
+        val intensityBonus = when (operations.trainingIntensity) {
+            "Высокая" -> 2
+            "Низкая" -> 0
+            else -> 1
+        }
+        val interval = (7 - coaching / 22 - operations.facilityLevel / 2).coerceIn(2, 6)
+        return players.map { player ->
+            val focusMatches = when (operations.trainingFocus) {
+                "Атака" -> player.position in setOf("НП", "ЛВ", "ПВ", "АП")
+                "Оборона" -> player.position in setOf("ЦЗ", "ЛЗ", "ПЗ", "ВР", "ОП")
+                "Контроль мяча" -> player.position in setOf("ЦП", "ОП", "АП")
+                "Физика" -> true
+                "Восстановление" -> false
+                else -> true
+            }
+            if (!focusMatches || operations.trainingFocus == "Восстановление" ||
+                operations.trainingIntensity == "Низкая" || week % interval != 0 ||
+                coaching + operations.facilityLevel * 5 < 48 || player.rating >= player.potential
+            ) player else {
+                val points = player.trainingPoints + intensityBonus + 1
+                val improved = points >= 3
+                player.copy(
+                    rating = if (improved) (player.rating + 1).coerceAtMost(player.potential) else player.rating,
+                    trainingPoints = if (improved) points - 3 else points
+                )
+            }
+        }
+    }
+
     fun train(players: List<AcademyPlayer>, id: String): Pair<List<AcademyPlayer>, String> {
         var event = "Тренировка завершена."
         val updated = players.map { player ->
