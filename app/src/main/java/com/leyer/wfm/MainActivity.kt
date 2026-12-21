@@ -66,6 +66,25 @@ private fun saveTrainer(context: Context, t: Trainer) {
 
 private val clubs: List<Club> get() = ClubDatabase.clubs
 
+private fun mergeRealSquad(existing: List<CareerPlayer>, databasePlayers: List<CareerPlayer>): List<CareerPlayer> {
+    if (databasePlayers.isEmpty()) return existing.distinctBy { it.id }.take(30)
+    val savedReal = existing.filterNot { it.id.startsWith("s_") }
+    val combined = if (savedReal.isEmpty()) databasePlayers else
+        savedReal + databasePlayers.filterNot { player -> savedReal.any { it.id == player.id } }
+    return combined.distinctBy { it.id }.take(30)
+}
+
+private fun simulateBackgroundLeagues(clubList: List<Club>, active: Set<String>, season: Int): String {
+    return clubList.groupBy { it.league }
+        .filter { (league, teams) -> league.isNotBlank() && league !in active && teams.size > 1 }
+        .map { (league, teams) ->
+            val random = Random(league.hashCode().toLong() xor (season.toLong() * 104729L))
+            val ranked = teams.map { team -> team to (team.rating + random.nextInt(-8, 9)) }
+                .sortedByDescending { it.second }
+            "$league=" + ranked.take(3).joinToString("|") { it.first.name }
+        }.joinToString("||")
+}
+
 private fun resolveSavedClub(savedName: String?): Club? {
     if (savedName.isNullOrBlank()) return null
     val aliases = mapOf(
@@ -117,6 +136,12 @@ fun WfmApp() {
     var creatingCareer by remember { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE) }
     var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))) }
+    var activeLeagues by remember {
+        mutableStateOf(prefs.getString("active_leagues", "").orEmpty().split("||").filter { it.isNotBlank() }.toSet())
+    }
+    var configuringLeagues by remember {
+        mutableStateOf(trainer != null && selectedClub == null && !prefs.getBoolean("league_setup_done", false))
+    }
     var tab by remember { mutableStateOf("Клуб") }
     var moreTabsExpanded by remember { mutableStateOf(false) }
     var week by remember { mutableIntStateOf(prefs.getInt("week", 1)) }
@@ -214,18 +239,23 @@ fun WfmApp() {
             // Build 90 and earlier could save a generated "s_" squad because the old
             // club loader failed and selected fallback clubs. Replace only that untouched
             // synthetic starting squad; keep careers containing real/transferred players.
-            val legacyGeneratedSquad = savedPlayers.isNotEmpty() && savedPlayers.all { it.id.startsWith("s_") }
-            if (savedSquad.isNullOrBlank() || savedPlayers.isEmpty() || legacyGeneratedSquad) {
-                val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, club.id) }
-                if (realSquad.isNotEmpty()) {
-                    squad = TransferEngine.initialSquad(club, realSquad)
-                    startingEleven = squad.take(11).map { it.id }.toSet()
-                    slotAssignments = FormationEngine.defaultAssignments(squad, formation)
-                    if (legacyGeneratedSquad) {
-                        val migrated = TransferEngine.serialize(squad)
-                        prefs.edit().putString("squad_" + club.id, migrated).putString("squad", migrated).apply()
-                    }
+            val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, club.id) }
+            val completedSquad = mergeRealSquad(savedPlayers, realSquad)
+            if (realSquad.isNotEmpty() && completedSquad.map { it.id } != savedPlayers.map { it.id }) {
+                squad = completedSquad
+                val validIds = squad.map { it.id }.toSet()
+                startingEleven = startingEleven.filter { it in validIds }.toSet()
+                if (startingEleven.size < 11) {
+                    startingEleven = (startingEleven + squad.map { it.id }).take(11).toSet()
                 }
+                slotAssignments = FormationEngine.defaultAssignments(squad, formation)
+                val migrated = TransferEngine.serialize(squad)
+                prefs.edit().putString("squad_" + club.id, migrated).putString("squad", migrated)
+                    .putString("starting_eleven", startingEleven.joinToString(";")).apply()
+            }
+            if (activeLeagues.isEmpty()) {
+                activeLeagues = setOf(club.league)
+                prefs.edit().putString("active_leagues", activeLeagues.joinToString("||")).apply()
             }
             val savedMarket = prefs.getString("transfer_market_" + club.id, null)
                 ?: if (oldClubId == club.id) prefs.getString("transfer_market", null) else null
@@ -259,9 +289,21 @@ fun WfmApp() {
                 trainer == null -> TrainerCreator { created ->
                     saveTrainer(context, created)
                     trainer = created
+                    configuringLeagues = true
                 }
+                configuringLeagues && selectedClub == null -> LeagueSimulationPicker(
+                    selected = activeLeagues,
+                    onContinue = { chosen ->
+                        activeLeagues = chosen
+                        prefs.edit().putString("active_leagues", chosen.joinToString("||"))
+                            .putBoolean("league_setup_done", true).apply()
+                        configuringLeagues = false
+                    }
+                )
                 selectedClub == null -> ClubPicker(onSelect = { chosenClub ->
                     selectedClub = chosenClub
+                    activeLeagues = activeLeagues + chosenClub.league
+                    prefs.edit().putString("active_leagues", activeLeagues.joinToString("||")).apply()
                     standings = LeagueEngine.initial(clubs.filter { c -> c.league == chosenClub.league }.map { c -> c.name })
                     transferBudgetM = chosenClub.budget
                     academy = AcademyEngine.deserialize(prefs.getString("academy_${chosenClub.name.hashCode()}", null))
@@ -272,7 +314,7 @@ fun WfmApp() {
                         val realSquad = withContext(Dispatchers.IO) { FootballDataRepository.loadSquad(context, chosenClub.id) }
                         val realMarket = withContext(Dispatchers.IO) { FootballDataRepository.loadMarket(context, chosenClub.id) }
                         if (selectedClub?.id != chosenClub.id) return@launch
-                        squad = TransferEngine.initialSquad(chosenClub, realSquad)
+                        squad = mergeRealSquad(emptyList(), realSquad).ifEmpty { TransferEngine.initialSquad(chosenClub) }
                         startingEleven = squad.take(11).map { player -> player.id }.toSet()
                         slotAssignments = FormationEngine.defaultAssignments(squad, formation)
                         transferMarket = TransferEngine.initialMarket(realMarket)
@@ -318,6 +360,18 @@ fun WfmApp() {
                                         report.awayGoals,
                                         season
                                     )
+                                    // Selected world leagues receive a compact matchday simulation.
+                                    activeLeagues.filter { it != selectedClub!!.league }.forEach { league ->
+                                        val teams = clubs.filter { it.league == league }.map { it.name }
+                                        if (teams.size > 1) {
+                                            val key = league.hashCode().toString()
+                                            val savedTable = LeagueEngine.deserialize(prefs.getString("active_standings_$key", null))
+                                            val round = prefs.getInt("active_round_$key", 1)
+                                            val nextTable = LeagueEngine.applyRound(savedTable, teams, round, "", 0, 0, season)
+                                            prefs.edit().putString("active_standings_$key", LeagueEngine.serialize(nextTable))
+                                                .putInt("active_round_$key", round + 1).apply()
+                                        }
+                                    }
                                     val a = report.homeGoals
                                     val b = report.awayGoals
                                     lastResult = selectedClub!!.name + " " + a + ":" + b + " " + report.opponent +
@@ -354,6 +408,16 @@ fun WfmApp() {
                                         points = 0
                                         morale = (morale + 5).coerceAtMost(100)
                                         standings = LeagueEngine.initial(clubs.filter { it.league == selectedClub!!.league }.map { it.name })
+                                        activeLeagues.filter { it != selectedClub!!.league }.forEach { league ->
+                                            val key = league.hashCode().toString()
+                                            val teams = clubs.filter { it.league == league }.map { it.name }
+                                            if (teams.size > 1) {
+                                                prefs.edit().putString("active_standings_$key", LeagueEngine.serialize(LeagueEngine.initial(teams)))
+                                                    .putInt("active_round_$key", 1).apply()
+                                            }
+                                        }
+                                        val backgroundResults = simulateBackgroundLeagues(clubs, activeLeagues, completedSeason)
+                                        prefs.edit().putString("world_results_$completedSeason", backgroundResults).apply()
                                         cups = TournamentEngine.initialFor(selectedClub!!)
                                     }
                                     prefs.edit().putInt("week", week).putInt("season", season).putInt("wins", wins).putInt("draws", draws)
@@ -554,6 +618,77 @@ fun WfmApp() {
         }
     }
 }
+
+@Composable
+fun LeagueSimulationPicker(selected: Set<String>, onContinue: (Set<String>) -> Unit) {
+    val leagueTeams = remember(clubs) { clubs.filter { it.league.isNotBlank() }.groupBy { it.league }.toSortedMap() }
+    val recommended = remember(leagueTeams) {
+        leagueTeams.keys.filter { name ->
+            listOf("Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1").any { name.contains(it, true) }
+        }.take(12).toSet().ifEmpty { leagueTeams.keys.take(5).toSet() }
+    }
+    var chosen by remember(selected, recommended) { mutableStateOf(selected.ifEmpty { recommended }) }
+    var query by remember { mutableStateOf("") }
+    val visible = remember(leagueTeams, query) {
+        leagueTeams.filterKeys { it.contains(query, true) || itTeamsCountryMatches(it, query, leagueTeams[it].orEmpty()) }
+    }
+    Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 16.dp, vertical = 18.dp)) {
+        Text("WFM  /  WORLD SIMULATION", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Text("Выбери активные
+чемпионаты", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black, lineHeight = 33.sp)
+        Text("Выбранные лиги будут получать результаты каждого игрового тура. Остальной мир обновляется облегчённо в конце сезона.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14251D)), shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Public, null, tint = Green)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("${chosen.size} АКТИВНЫХ ЛИГ", color = Green, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    Text("${leagueTeams.size} доступно • ${leagueTeams.values.sumOf { it.size }} клубов", color = Muted, fontSize = 10.sp)
+                }
+                TextButton(onClick = { chosen = recommended }) { Text("РЕКОМЕНД.", color = Green, fontSize = 9.sp) }
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text("Поиск чемпионата") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { chosen = leagueTeams.keys }) { Text("ВЫБРАТЬ ВСЕ", color = Green, fontSize = 10.sp) }
+            TextButton(onClick = { chosen = emptySet() }) { Text("СБРОСИТЬ", color = Muted, fontSize = 10.sp) }
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 10.dp)) {
+            items(visible.keys.toList(), key = { it }) { league ->
+                val teams = visible[league].orEmpty()
+                val isSelected = league in chosen
+                Card(colors = CardDefaults.cardColors(containerColor = if (isSelected) Color(0xFF1D3027) else Panel),
+                    shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable {
+                        chosen = if (isSelected) chosen - league else chosen + league
+                    }) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = isSelected, onCheckedChange = { checked ->
+                            chosen = if (checked) chosen + league else chosen - league
+                        }, colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Muted))
+                        Column(Modifier.weight(1f)) {
+                            Text(league, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text("${teams.firstOrNull()?.country.orEmpty()} • ${teams.size} клубов", color = Muted, fontSize = 10.sp)
+                        }
+                        if (isSelected) Icon(Icons.Default.CheckCircle, null, tint = Green)
+                    }
+                }
+            }
+        }
+        Button(onClick = { onContinue(chosen) }, enabled = chosen.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
+            shape = RoundedCornerShape(14.dp)) {
+            Text("ПРОДОЛЖИТЬ К ВЫБОРУ КЛУБА", fontWeight = FontWeight.Black)
+            Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowForward, null)
+        }
+    }
+}
+
+private fun itTeamsCountryMatches(league: String, query: String, teams: List<Club>): Boolean =
+    query.isNotBlank() && teams.any { it.country.contains(query, true) }
 
 @Composable
 fun MainMenu(onNewCareer: () -> Unit) {
@@ -948,7 +1083,7 @@ fun SquadScreen(
         SectionTitle("ПЕРВАЯ КОМАНДА")
         Text("Игровой состав • ${players.size} футболистов • Стартовый XI: ${selectedIds.size}/11", color = Muted, fontSize = 12.sp)
         Text("Нажми «В основу», чтобы выбрать стартовых игроков. Травмированные и дисквалифицированные недоступны.", color = Muted, fontSize = 10.sp)
-        Text("Состав генерируется игровым симулятором; это не подтверждённые реальные заявки клубов.", color = Muted, fontSize = 10.sp)
+        Text("Игроки загружены из футбольной базы; ваши трансферы и изменения состава сохраняются.", color = Muted, fontSize = 10.sp)
         if (contractMessage.isNotBlank()) Text(contractMessage, color = Green, fontSize = 11.sp)
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
