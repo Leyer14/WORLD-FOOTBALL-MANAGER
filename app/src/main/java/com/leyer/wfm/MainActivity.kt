@@ -627,9 +627,9 @@ fun TransferScreen(
         SectionTitle("ТРАНСФЕРНЫЙ ЦЕНТР")
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            StatCard("Бюджет", "€$budgetMм", Modifier.weight(1f))
+            StatCard("Бюджет", "€${budgetM}м", Modifier.weight(1f))
             StatCard("Состав", squad.size.toString(), Modifier.weight(1f))
-            StatCard("Зарплаты", "€$wageBillKк", Modifier.weight(1f))
+            StatCard("Зарплаты", "€${wageBillK}к", Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
