@@ -46,9 +46,8 @@ object PromotionEngine {
         if (targetClubs.isEmpty()) return null
 
         val isPromotion = targetTier < currentTier
-        val replacement = if (isPromotion) targetClubs.minByOrNull { it.rating }
-            else targetClubs.maxByOrNull { it.rating }
-            ?: return null
+        val replacement = (if (isPromotion) targetClubs.minByOrNull { it.rating }
+            else targetClubs.maxByOrNull { it.rating }) ?: return null
         val userNew = userClub.copy(league = replacement.league, divisionId = targetDivision)
         val replacementNew = replacement.copy(league = userClub.league, divisionId = userClub.divisionId)
         val updated = allClubs.map { club ->
