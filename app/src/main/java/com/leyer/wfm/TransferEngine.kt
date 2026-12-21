@@ -26,14 +26,14 @@ data class CareerPlayer(
 
 object TransferEngine {
     private val firstNames = listOf(
-        "Александр","Даниэль","Марк","Леон","Маттео","Лукас","Эмиль","Никита","Томас","Милан",
-        "Оскар","Рафаэль","Адриан","Илья","Давид","Феликс","Антон","Матеуш","Ян","Себастьян",
-        "Артём","Кевин","Тео","Роман","Габриэль","Эрик","Максим","Лиам","Ноа","Тим"
+        "Oliver","Liam","Noah","Ethan","Lucas","Mason","Leo","Oscar","Theo","James",
+        "Alexander","Daniel","Mateo","Gabriel","Felix","Hugo","Arthur","Henry","Benjamin","Samuel",
+        "David","Adam","Ryan","Nathan","Max","Elias","Adrian","Julian","Finn","Sebastian"
     )
     private val lastNames = listOf(
-        "Волков","Морено","Шмидт","Коста","Попов","Бергер","Силва","Ковач","Ромеро","Новак",
-        "Фишер","Мартинес","Петров","Линдстрём","Росси","Мюллер","Ким","Дуарте","Иванов","Беккер",
-        "Гарсия","Морозов","Фернандес","Вебер","Сантос","Браун","Перейра","Лопес","Краузе","Орлов"
+        "Smith","Brown","Wilson","Taylor","Davies","Miller","Anderson","Martin","Thompson","White",
+        "Walker","Harris","Clark","Lewis","Robinson","Young","King","Wright","Scott","Green",
+        "Baker","Adams","Nelson","Carter","Mitchell","Turner","Phillips","Campbell","Parker","Evans"
     )
     private val positions = listOf("ВР","ПЗ","ЦЗ","ЦЗ","ЛЗ","ОП","ЦП","ЦП","АП","ПВ","НП","ЛВ","ВР","ЦЗ","ЦП","НП","ПЗ","ЛВ")
 
