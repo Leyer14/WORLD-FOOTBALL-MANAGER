@@ -35,7 +35,7 @@ object CareerEngine {
             else -> 0
         }
         val strength = (club.rating + tacticalBonus + coachBonus + (morale - 70) / 10).coerceIn(50, 100)
-        val available = squad.filter { it.injuryWeeks == 0 }.take(11)
+        val available = squad.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
         val averageRating = available.takeIf { it.isNotEmpty() }?.map { it.rating }?.average()?.toInt() ?: club.rating
         val averageFitness = available.takeIf { it.isNotEmpty() }?.map { it.fitness }?.average()?.toInt() ?: 85
         val squadBonus = ((averageRating - club.rating) / 4) + ((averageFitness - 80) / 10) -
