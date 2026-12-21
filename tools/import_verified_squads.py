@@ -19,8 +19,10 @@ ALIASES = {
     "spurs": "tottenham hotspur",
     "wolves": "wolverhampton wanderers",
     "brighton": "brighton and hove albion",
-    "west ham": "west ham united",
-    "newcastle": "newcastle united",
+    "west ham united": "west ham",
+    "wolverhampton wanderers": "wolverhampton",
+    "newcastle united": "newcastle",
+    "tottenham hotspur": "tottenham",
     "nottm forest": "nottingham forest",
     "leeds": "leeds united",
     "bournemouth": "afc bournemouth",
@@ -144,10 +146,12 @@ def main():
         })
 
     valid = {club_id: group for club_id, group in grouped.items() if len(group["players"]) >= 18}
-    if len(valid) < 18:
+    matched_names = {group["sourceClub"] for group in valid.values()}
+    print("Matched FPL teams:", ", ".join(sorted(matched_names)))
+    if len(valid) < len(teams_by_id):
         raise RuntimeError(
-            f"Only {len(valid)} Premier League club squads matched; refusing incomplete import. "
-            f"FPL teams={len(teams_by_id)}, WFM English clubs={len(clubs)}"
+            f"Only {len(valid)} of {len(teams_by_id)} Premier League club squads matched; refusing incomplete import. "
+            f"Check WFM club aliases and country membership."
         )
 
     payload = {
