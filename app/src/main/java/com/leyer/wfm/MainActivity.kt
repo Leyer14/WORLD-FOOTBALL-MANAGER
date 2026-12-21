@@ -458,7 +458,15 @@ fun WfmApp() {
                                     val dueCups = cups.filter { SeasonCalendarEngine.cupRoundDue(it, playedRound, seasonRounds) }
                                     if (dueCups.isNotEmpty()) {
                                         cups = cups.map { cup ->
-                                            if (dueCups.any { it.id == cup.id }) TournamentEngine.playRound(cup, season) else cup
+                                            var advanced = cup
+                                            var safety = 0
+                                            while (safety < 8 && SeasonCalendarEngine.cupRoundDue(advanced, playedRound, seasonRounds)) {
+                                                val next = TournamentEngine.playRound(advanced, season)
+                                                if (next == advanced) break
+                                                advanced = next
+                                                safety++
+                                            }
+                                            advanced
                                         }
                                         lastResult += " • Кубковые раунды обновлены: " + dueCups.joinToString(", ") { it.name }
                                     }
