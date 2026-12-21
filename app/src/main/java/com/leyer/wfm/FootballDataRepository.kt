@@ -169,6 +169,7 @@ object FootballDataRepository {
             FROM squad_ids s
             INNER JOIN players p ON p.id = s.player_id
             LEFT JOIN clubs c ON c.id = p.team_id
+            WHERE p.age > 18 OR p.age <= 0
             ORDER BY s.source_order, s.sort_order, p.rating DESC, p.name
             LIMIT 55
         """.trimIndent()
@@ -177,6 +178,61 @@ object FootballDataRepository {
             while (cursor.moveToNext()) result += cursor.toCareerPlayer()
         }
         return result
+    }
+
+    fun loadAcademy(context: Context, clubId: String, excludedIds: Set<String> = emptySet(), limit: Int = 40): List<AcademyPlayer> {
+        val db = open(context) ?: return emptyList()
+        val sql = """
+            WITH youth_ids AS (
+                SELECT player_id, ordinal AS sort_order, 0 AS source_order
+                FROM club_roster
+                WHERE club_id = ?
+                UNION ALL
+                SELECT p.id, 100000 - COALESCE(p.rating, 0) AS sort_order, 1 AS source_order
+                FROM players p
+                WHERE p.team_id = ? AND p.age BETWEEN 15 AND 18
+                  AND NOT EXISTS (
+                      SELECT 1 FROM club_roster r
+                      WHERE r.club_id = ? AND r.player_id = p.id
+                  )
+            )
+            SELECT p.id, p.name, p.position, p.age, p.rating, p.team_id,
+                   COALESCE(c.name, ''), p.nationality, p.photo_url, p.birth_date, p.foot, p.height_cm
+            FROM youth_ids y
+            INNER JOIN players p ON p.id = y.player_id
+            LEFT JOIN clubs c ON c.id = p.team_id
+            WHERE p.age BETWEEN 15 AND 18
+            ORDER BY y.source_order, y.sort_order, p.rating DESC, p.name
+            LIMIT ?
+        """.trimIndent()
+        val result = ArrayList<AcademyPlayer>(limit.coerceIn(1, 80))
+        db.rawQuery(sql, arrayOf(clubId, clubId, clubId, limit.coerceIn(1, 80).toString())).use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0).orEmpty()
+                if (id in excludedIds) continue
+                val age = cursor.getInt(3).coerceIn(15, 18)
+                val rating = cursor.getInt(4).coerceIn(30, 95)
+                // Potential is a gameplay estimate, not a sourced scouting attribute.
+                val estimatedPotential = (rating + (19 - age) * 2 + 5).coerceAtMost(96)
+                result += AcademyPlayer(
+                    id = id,
+                    name = cursor.getString(1).orEmpty(),
+                    position = cursor.getString(2).orEmpty(),
+                    age = age,
+                    rating = rating,
+                    potential = estimatedPotential,
+                    sourceClubId = cursor.getString(5).orEmpty(),
+                    sourceClubName = cursor.getString(6).orEmpty(),
+                    nationality = cursor.getString(7).orEmpty(),
+                    photoUrl = cursor.getString(8).orEmpty(),
+                    birthDate = cursor.getString(9).orEmpty(),
+                    foot = cursor.getString(10).orEmpty(),
+                    heightCm = cursor.getInt(11),
+                    isDatabasePlayer = true
+                )
+            }
+        }
+        return result.distinctBy { it.id }
     }
 
     fun loadMarket(context: Context, clubId: String, limit: Int = 100): List<CareerPlayer> {
