@@ -60,12 +60,13 @@ object LeagueEngine {
         round: Int,
         userClub: String,
         userGoals: Int,
-        opponentGoals: Int
+        opponentGoals: Int,
+        season: Int = 1
     ): List<StandingRow> {
         val rows = (if (current.isEmpty()) initial(teams) else current).associateBy { it.team }.toMutableMap()
         fixturesForRound(teams, round).forEach { fixture ->
             val seed = (fixture.home.hashCode().toLong() shl 32) xor
-                fixture.away.hashCode().toLong() xor round.toLong() * 104729L
+                fixture.away.hashCode().toLong() xor round.toLong() * 104729L xor season.toLong() * 65537L
             val random = Random(seed)
             val userMatch = fixture.home == userClub || fixture.away == userClub
             val homeGoals: Int
