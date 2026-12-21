@@ -67,11 +67,14 @@ private fun saveTrainer(context: Context, t: Trainer) {
 private val clubs: List<Club> get() = ClubDatabase.clubs
 
 private fun mergeRealSquad(existing: List<CareerPlayer>, databasePlayers: List<CareerPlayer>): List<CareerPlayer> {
-    if (databasePlayers.isEmpty()) return existing.distinctBy { it.id }.take(30)
-    val savedReal = existing.filterNot { it.id.startsWith("s_") }
-    val combined = if (savedReal.isEmpty()) databasePlayers else
-        savedReal + databasePlayers.filterNot { player -> savedReal.any { it.id == player.id } }
-    return combined.distinctBy { it.id }.take(30)
+    if (databasePlayers.isEmpty()) return existing.distinctBy { it.id }.take(55)
+    // Replace the previous database snapshot completely; preserve only genuine incoming signings.
+    val currentClubId = databasePlayers.firstOrNull()?.sourceClubId.orEmpty()
+    val incomingPlayers = existing.filter {
+        !it.id.startsWith("s_") && it.sourceClubId.isNotBlank() &&
+            currentClubId.isNotBlank() && it.sourceClubId != currentClubId
+    }
+    return (databasePlayers + incomingPlayers).distinctBy { it.id }.take(55)
 }
 
 private fun simulateBackgroundLeagues(clubList: List<Club>, active: Set<String>, season: Int): String {
