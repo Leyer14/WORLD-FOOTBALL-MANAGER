@@ -90,8 +90,8 @@ object TransferEngine {
             if (p.size != 8 && p.size != 11 && p.size != 12) null else runCatching {
                 CareerPlayer(
                     p[0],p[1],p[2],p[3].toInt(),p[4].toInt(),p[5].toInt(),p[6].toInt(),p[7].toInt(),
-                    if (p.size == 11) p[8].toInt() else 100,
-                    if (p.size == 11) p[9].toInt() else 0,
+                    if (p.size >= 11) p[8].toInt() else 100,
+                    if (p.size >= 11) p[9].toInt() else 0,
                     if (p.size >= 11) p[10].toInt() else 0,
                     if (p.size == 12) p[11].toInt() else 0
                 )
