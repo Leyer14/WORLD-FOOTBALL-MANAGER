@@ -29,7 +29,6 @@ private val Green = Color(0xFF7BE0A2)
 private val Muted = Color(0xFF91A49A)
 
 data class Club(val name: String, val country: String, val league: String, val rating: Int, val budget: Int)
-data class Player(val name: String, val position: String, val age: Int, val rating: Int)
 data class Trainer(
     val firstName: String, val lastName: String, val age: Int, val nationality: String,
     val specialty: String, val style: String, val archetype: String
@@ -77,16 +76,7 @@ private fun resolveSavedClub(savedName: String?): Club? {
     return clubs.firstOrNull { it.name == canonical }
 }
 
-private val samplePlayers = listOf(
-    Player("Вратарь", "ВР", 27, 78), Player("Правый защитник", "ПЗ", 25, 80),
-    Player("Центральный защитник", "ЦЗ", 28, 84), Player("Центральный защитник", "ЦЗ", 24, 82),
-    Player("Левый защитник", "ЛЗ", 26, 79), Player("Опорный полузащитник", "ОП", 27, 85),
-    Player("Центральный полузащитник", "ЦП", 24, 83), Player("Атакующий полузащитник", "АП", 23, 86),
-    Player("Правый вингер", "ПВ", 25, 87), Player("Нападающий", "НП", 27, 89),
-    Player("Левый вингер", "ЛВ", 24, 85), Player("Резервный вратарь", "ВР", 22, 72),
-    Player("Защитник", "ЗЩ", 21, 74), Player("Полузащитник", "ПЗ", 20, 76),
-    Player("Нападающий", "НП", 19, 73)
-)
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,6 +106,20 @@ fun WfmApp() {
         })
     }
 
+    var squad by remember(selectedClub?.name) {
+        mutableStateOf(if (prefs.contains("squad")) TransferEngine.deserialize(prefs.getString("squad", null))
+            else selectedClub?.let { TransferEngine.initialSquad(it) } ?: emptyList())
+    }
+    var transferMarket by remember(selectedClub?.name) {
+        mutableStateOf(if (prefs.contains("transfer_market")) TransferEngine.deserialize(prefs.getString("transfer_market", null))
+            else TransferEngine.initialMarket())
+    }
+    var transferBudgetM by remember(selectedClub?.name) {
+        mutableIntStateOf(prefs.getInt("transfer_budget_m", selectedClub?.budget ?: 25))
+    }
+    val wageBillK = squad.sumOf { it.wageK }
+    val wageLimitK = 4000
+
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Green,
         onBackground = Color.White, onSurface = Color.White
@@ -128,7 +132,14 @@ fun WfmApp() {
                 }
                 selectedClub == null -> ClubPicker(onSelect = { selectedClub = it
                     standings = LeagueEngine.initial(clubs.filter { c -> c.league == it.league }.map { c -> c.name })
-                    prefs.edit().putString("club_name", it.name).putString("standings", LeagueEngine.serialize(standings)).apply() })
+                    squad = TransferEngine.initialSquad(it)
+                    transferMarket = TransferEngine.initialMarket()
+                    transferBudgetM = it.budget
+                    prefs.edit().putString("club_name", it.name)
+                        .putString("standings", LeagueEngine.serialize(standings))
+                        .putString("squad", TransferEngine.serialize(squad))
+                        .putString("transfer_market", TransferEngine.serialize(transferMarket))
+                        .putInt("transfer_budget_m", transferBudgetM).apply() })
                 else -> Column(Modifier.fillMaxSize()) {
                     Header(selectedClub!!, week, trainer!!)
                     Box(Modifier.weight(1f)) {
@@ -158,10 +169,36 @@ fun WfmApp() {
                                         .putString("last_result", lastResult).putString("formation", formation)
                                         .putString("standings", LeagueEngine.serialize(standings)).apply()
                                 })
-                            "Состав" -> SquadScreen()
+                            "Состав" -> SquadScreen(squad)
+                            "Трансферы" -> TransferScreen(
+                                squad = squad,
+                                market = transferMarket,
+                                budgetM = transferBudgetM,
+                                wageBillK = wageBillK,
+                                wageLimitK = wageLimitK,
+                                onBuy = { player ->
+                                    val canSign = transferBudgetM >= player.valueM && squad.size < 30 &&
+                                        wageBillK + player.wageK <= wageLimitK
+                                    if (canSign) {
+                                        squad = squad + player.copy(contractYears = 4)
+                                        transferMarket = transferMarket.filterNot { it.id == player.id }
+                                        transferBudgetM -= player.valueM
+                                        prefs.edit().putString("squad", TransferEngine.serialize(squad))
+                                            .putString("transfer_market", TransferEngine.serialize(transferMarket))
+                                            .putInt("transfer_budget_m", transferBudgetM).apply()
+                                    }
+                                    canSign
+                                },
+                                onSell = { player ->
+                                    squad = squad.filterNot { it.id == player.id }
+                                    transferBudgetM += (player.valueM * 0.7).toInt().coerceAtLeast(1)
+                                    prefs.edit().putString("squad", TransferEngine.serialize(squad))
+                                        .putInt("transfer_budget_m", transferBudgetM).apply()
+                                }
+                            )
                             "Таблица" -> LeagueScreen(selectedClub!!, standings, week)
                             "Тактика" -> TacticsScreen(formation, { formation = it })
-                            "Финансы" -> FinanceScreen(selectedClub!!)
+                            "Финансы" -> FinanceScreen(selectedClub!!, transferBudgetM, wageBillK, wageLimitK, squad.size)
                             "Тренер" -> TrainerProfileScreen(trainer!!, onChange = {
                                 context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE).edit().clear().apply()
                                 trainer = null
@@ -172,7 +209,7 @@ fun WfmApp() {
                         }
                     }
                     NavigationBar(containerColor = Panel, contentColor = Green) {
-                        listOf("Клуб", "Состав", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
+                        listOf("Клуб", "Состав", "Трансферы", "Таблица", "Тактика", "Финансы", "Тренер").forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
@@ -180,6 +217,7 @@ fun WfmApp() {
                                     when(item) {
                                         "Клуб" -> Icons.Default.Home
                                         "Состав" -> Icons.Default.Groups
+                                        "Трансферы" -> Icons.Default.SwapHoriz
                                         "Таблица" -> Icons.Default.EmojiEvents
                                         "Тактика" -> Icons.Default.Tune
                                         "Финансы" -> Icons.Default.AccountBalanceWallet
@@ -429,13 +467,14 @@ fun ClubHome(club: Club, points: Int, wins: Int, draws: Int, losses: Int, result
 }
 
 @Composable
-fun SquadScreen() {
+fun SquadScreen(players: List<CareerPlayer>) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         SectionTitle("ПЕРВАЯ КОМАНДА")
-        Text("Состав • 15 игроков", color = Muted, fontSize = 12.sp)
+        Text("Игровой состав • ${players.size} футболистов", color = Muted, fontSize = 12.sp)
+        Text("Состав генерируется игровым симулятором; это не подтверждённые реальные заявки клубов.", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(samplePlayers) { player ->
+            items(players, key = { it.id }) { player ->
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(38.dp).background(Color(0xFF263B31), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
@@ -444,9 +483,12 @@ fun SquadScreen() {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(player.name, fontWeight = FontWeight.SemiBold)
-                            Text("Возраст: ${player.age}", color = Muted, fontSize = 11.sp)
+                            Text("${player.age} лет • Контракт: ${player.contractYears} г. • €${player.wageK} тыс./нед.", color = Muted, fontSize = 10.sp)
                         }
-                        Text(player.rating.toString(), color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(player.rating.toString(), color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("€${player.valueM}м", color = Muted, fontSize = 10.sp)
+                        }
                     }
                 }
             }
@@ -476,17 +518,28 @@ fun TacticsScreen(formation: String, onFormation: (String) -> Unit) {
 }
 
 @Composable
-fun FinanceScreen(club: Club) {
+fun FinanceScreen(club: Club, budgetM: Int, wageBillK: Int, wageLimitK: Int, squadSize: Int) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         SectionTitle("ФИНАНСЫ КЛУБА")
         Spacer(Modifier.height(12.dp))
-        StatCard("Трансферный бюджет", "€${club.budget} млн", Modifier.fillMaxWidth())
+        StatCard("Трансферный бюджет", "€$budgetM млн", Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
-        StatCard("Зарплатный фонд", "€2,4 млн / нед.", Modifier.fillMaxWidth())
+        StatCard("Зарплаты в неделю", "€$wageBillK тыс.", Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
-        StatCard("Доходы от спонсоров", "€18 млн / сезон", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(18.dp))
-        Text("Финансовые показатели демонстрационные. Управление трансферами и контрактами появится в следующих версиях.", color = Muted, fontSize = 12.sp)
+        StatCard("Лимит зарплат", "€$wageLimitK тыс./нед.", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        StatCard("Игроков в первой команде", squadSize.toString(), Modifier.fillMaxWidth())
+        Spacer(Modifier.height(16.dp))
+        SectionTitle("ФИНАНСОВОЕ СОСТОЯНИЕ")
+        LinearProgressIndicator(
+            progress = { (wageBillK.toFloat() / wageLimitK.coerceAtLeast(1)).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(8.dp),
+            color = if (wageBillK > wageLimitK) Color(0xFFE57373) else Green,
+            trackColor = Color(0xFF2A3933)
+        )
+        Text("Использовано ${(wageBillK * 100 / wageLimitK.coerceAtLeast(1))}% зарплатного лимита", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("Бюджет и зарплаты — игровые балансные значения. Рыночные цены и зарплаты сгенерированы для симуляции, а не являются реальными оценками.", color = Muted, fontSize = 11.sp)
     }
 }
 
@@ -540,5 +593,95 @@ fun LeagueScreen(club: Club, standings: List<StandingRow>, week: Int) {
         }
         Spacer(Modifier.height(6.dp))
         Text("Таблица рассчитывается игровым симулятором. Названия участников взяты из открытых календарей лиг; игровые рейтинги и результаты симуляции не являются официальной статистикой.", color = Muted, fontSize = 10.sp)
+    }
+}
+
+
+@Composable
+fun TransferScreen(
+    squad: List<CareerPlayer>,
+    market: List<CareerPlayer>,
+    budgetM: Int,
+    wageBillK: Int,
+    wageLimitK: Int,
+    onBuy: (CareerPlayer) -> Boolean,
+    onSell: (CareerPlayer) -> Unit
+) {
+    var selected by remember { mutableStateOf("Рынок") }
+    var message by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("ТРАНСФЕРНЫЙ ЦЕНТР")
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            StatCard("Бюджет", "€$budgetMм", Modifier.weight(1f))
+            StatCard("Состав", squad.size.toString(), Modifier.weight(1f))
+            StatCard("Зарплаты", "€$wageBillKк", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected == "Рынок", { selected = "Рынок" }, label = { Text("Рынок (${market.size})") })
+            FilterChip(selected == "Состав", { selected = "Состав" }, label = { Text("Продажа (${squad.size})") })
+        }
+        if (message.isNotBlank()) {
+            Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp))
+        }
+        Text("Игроки и сделки в этом режиме сгенерированы игрой. Реальные клубные контракты пока не подключены.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(6.dp))
+        if (selected == "Рынок") {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(market, key = { it.id }) { player ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(36.dp).background(Color(0xFF263B31), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                    Text(player.position, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("${player.age} лет • рейтинг ${player.rating}", color = Muted, fontSize = 10.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("€${player.valueM}м", color = Green, fontWeight = FontWeight.Bold)
+                                    Text("€${player.wageK}к/нед.", color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            val allowed = budgetM >= player.valueM && squad.size < 30 && wageBillK + player.wageK <= wageLimitK
+                            Button(
+                                onClick = {
+                                    if (onBuy(player)) message = "${player.name} подписан на 4 года."
+                                    else message = "Не хватает бюджета или места в зарплатном лимите."
+                                },
+                                enabled = allowed,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg, disabledContainerColor = Color(0xFF34413B))
+                            ) { Text("ПОДПИСАТЬ • €${player.valueM} МЛН") }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(squad, key = { it.id }) { player ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(player.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("${player.position} • ${player.age} лет • Рейтинг ${player.rating}", color = Muted, fontSize = 10.sp)
+                                Text("Контракт: ${player.contractYears} г. • €${player.wageK}к/нед.", color = Muted, fontSize = 10.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("€${(player.valueM * 0.7).toInt()}м", color = Green, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = {
+                                    onSell(player)
+                                    message = "${player.name} продан."
+                                }) { Text("ПРОДАТЬ", color = Green) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
