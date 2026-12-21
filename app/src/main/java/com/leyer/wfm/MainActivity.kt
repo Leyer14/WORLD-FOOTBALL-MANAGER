@@ -401,7 +401,8 @@ fun WfmApp() {
                                         selectedIds = startingEleven,
                                         highIntensity = pressing == "Высокий" || tempo == "Высокий",
                                         injuredIds = report.events.filter { it.kind == "injury" }.mapNotNull { it.playerId }.toSet(),
-                                        redCardPlayerId = report.events.firstOrNull { it.kind == "red_card" }?.playerId
+                                        redCardPlayerId = report.events.firstOrNull { it.kind == "red_card" }?.playerId,
+                                        substituteIds = report.events.filter { it.kind == "substitution_in" }.mapNotNull { it.playerId }.toSet()
                                     )
                                     squad = ClubOperationsEngine.applyTraining(progression.players, operations, week)
                                     standings = LeagueEngine.applyRound(
