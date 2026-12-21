@@ -466,10 +466,24 @@ fun WfmApp() {
                                         seasonHistory = (seasonHistory + historyEntry).takeLast(30)
                                         academy = academy + AcademyEngine.intake(selectedClub!!, completedSeason, academy)
                                         val seasonEnd = PlayerProgression.endSeason(squad)
-                                        squad = seasonEnd.players
+                                        val expiredContracts = seasonEnd.players.filter { it.contractYears <= 0 }
+                                        squad = seasonEnd.players.filter { it.contractYears > 0 }
+                                        if (expiredContracts.isNotEmpty()) {
+                                            val freeAgents = expiredContracts.map { it.copy(sourceClubId = "", sourceClubName = "", contractYears = 0) }
+                                            transferMarket = (transferMarket + freeAgents).distinctBy { it.id }
+                                            val validIds = squad.map { it.id }.toSet()
+                                            startingEleven = (startingEleven.intersect(validIds) +
+                                                squad.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.map { it.id })
+                                                .take(11).toSet()
+                                            slotAssignments = FormationEngine.defaultAssignments(squad, formation)
+                                        }
                                         lastResult = "Сезон $completedSeason завершён • $seasonPoints очков • $seasonRecord"
                                         if (seasonEnd.events.isNotEmpty()) {
                                             lastResult += " • " + seasonEnd.events.take(2).joinToString("; ")
+                                        }
+                                        if (expiredContracts.isNotEmpty()) {
+                                            lastResult += " • Контракты завершились: " + expiredContracts.take(3).joinToString(", ") { it.name } +
+                                                if (expiredContracts.size > 3) " и ещё ${expiredContracts.size - 3}" else ""
                                         }
                                         season++
                                         week = 1
@@ -494,6 +508,8 @@ fun WfmApp() {
                                     prefs.edit().putInt("week", week).putInt("season", season).putInt("wins", wins).putInt("draws", draws)
                                         .putInt("losses", losses).putInt("points", points).putInt("morale", morale)
                                         .putString("last_result", lastResult).putString("last_match_events", lastMatchEvents.joinToString("||")).putString("formation", formation)
+                                        .putString("slot_assignments", FormationEngine.serialize(slotAssignments))
+                                        .putString("starting_eleven", startingEleven.joinToString(";"))
                                         .putString("mentality", mentality).putString("pressing", pressing).putString("tempo", tempo)
                                         .putString("standings", LeagueEngine.serialize(standings))
                                         .putString("squad", TransferEngine.serialize(squad))
@@ -575,13 +591,13 @@ fun WfmApp() {
                                 budgetM = transferBudgetM,
                                 wageBillK = wageBillK,
                                 wageLimitK = wageLimitK,
-                                onBuy = { player ->
-                                    val canSign = transferBudgetM >= player.valueM && squad.size < 30 &&
+                                onBuy = { player, agreedFeeM ->
+                                    val canSign = transferBudgetM >= agreedFeeM && squad.size < 30 &&
                                         wageBillK + player.wageK <= wageLimitK
                                     if (canSign) {
                                         squad = squad + player
                                         transferMarket = transferMarket.filterNot { it.id == player.id }
-                                        transferBudgetM -= player.valueM
+                                        transferBudgetM -= agreedFeeM
                                         prefs.edit().putString("squad", TransferEngine.serialize(squad))
                                             .putString("squad_" + selectedClub!!.id, TransferEngine.serialize(squad))
                                             .putString("transfer_market", TransferEngine.serialize(transferMarket))
@@ -1818,7 +1834,7 @@ fun LeagueScreen(club: Club, standings: List<StandingRow>, week: Int) {
 fun TransferScreen(
     squad: List<CareerPlayer>, market: List<CareerPlayer>, budgetM: Int, wageBillK: Int, wageLimitK: Int,
     week: Int, seasonRounds: Int,
-    onBuy: (CareerPlayer) -> Boolean, onSell: (CareerPlayer) -> Unit,
+    onBuy: (CareerPlayer, Int) -> Boolean, onSell: (CareerPlayer) -> Unit,
     scoutPlayers: List<ScoutPlayer>, onScoutSearch: (String) -> Unit,
     watchlist: Set<String>, onWatch: (ScoutPlayer) -> Unit
 ) {
@@ -1946,7 +1962,9 @@ fun TransferScreen(
                                         Text("${player.age} лет  •  Рейтинг ${player.rating}", color = Muted, fontSize = 9.sp)
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
-                                        Text("€${player.valueM}м", color = Green, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                                        Text(if (player.sourceClubId.isBlank() && player.sourceClubName.isBlank()) "БЕЗ КОМИССИИ" else "€${player.valueM}м",
+                                            color = Green, fontSize = if (player.sourceClubId.isBlank() && player.sourceClubName.isBlank()) 9.sp else 16.sp,
+                                            fontWeight = FontWeight.Black)
                                         Text("€${player.wageK}к/нед.", color = Muted, fontSize = 9.sp)
                                     }
                                 }
@@ -1954,7 +1972,7 @@ fun TransferScreen(
                                 val allowed = windowOpen && squad.size < 30 && wageBillK < wageLimitK && budgetM > 0
                                 Button(onClick = {
                                     negotiatingPlayer = player
-                                    offerFee = player.valueM
+                                    offerFee = if (player.sourceClubId.isBlank() && player.sourceClubName.isBlank()) 0 else player.valueM
                                     offerWage = player.wageK
                                     contractYears = 4
                                 }, enabled = allowed, modifier = Modifier.fillMaxWidth().height(43.dp),
@@ -2007,12 +2025,16 @@ fun TransferScreen(
                     Text(player.name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                     Text("${player.sourceClubName.ifBlank { "Свободный агент" }} • ${player.position} • ${player.age} лет", color = Muted, fontSize = 10.sp)
                     Divider(color = Color(0xFF34443B))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Трансферная сумма", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text("€$offerFee млн", color = Green, fontWeight = FontWeight.Black)
+                    if (player.sourceClubId.isBlank() && player.sourceClubName.isBlank()) {
+                        Text("Свободный агент • трансферная сумма не требуется", color = Green, fontSize = 10.sp)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Трансферная сумма", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text("€$offerFee млн", color = Green, fontWeight = FontWeight.Black)
+                        }
+                        Slider(value = offerFee.toFloat(), onValueChange = { offerFee = it.toInt() },
+                            valueRange = 0f..(player.valueM * 1.5f).coerceAtLeast(1f))
                     }
-                    Slider(value = offerFee.toFloat(), onValueChange = { offerFee = it.toInt() },
-                        valueRange = 0f..(player.valueM * 1.5f).coerceAtLeast(1f))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Зарплата в неделю", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         Text("€$offerWage тыс.", color = Green, fontWeight = FontWeight.Black)
@@ -2030,7 +2052,7 @@ fun TransferScreen(
                         val result = TransferEngine.negotiate(player, offerFee, offerWage, contractYears)
                         when (result.status) {
                             "ACCEPTED" -> {
-                                val signed = onBuy(player.copy(valueM = offerFee, wageK = offerWage, contractYears = contractYears))
+                                val signed = onBuy(player.copy(wageK = offerWage, contractYears = contractYears), offerFee)
                                 if (signed) {
                                     message = "${player.name} согласился! Контракт подписан на $contractYears года."
                                     negotiatingPlayer = null
