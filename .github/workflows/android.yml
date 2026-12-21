@@ -19,38 +19,7 @@ jobs:
           python-version: "3.12"
       - name: Download verified 2026/27 squads
         run: |
-          python -m pip install --disable-pip-version-check duckdb
-          mkdir -p /tmp/openfootballbase
-          python - <<'PY'
-          import hashlib, json, pathlib, urllib.request
-          base = "https://florentfougeres.github.io/OpenFootballBase/data/"
-          root = pathlib.Path("/tmp/openfootballbase")
-          root.mkdir(parents=True, exist_ok=True)
-          with urllib.request.urlopen(base + "manifest.json", timeout=60) as response:
-              manifest = json.load(response)
-          season = manifest.get("seasons", {}).get("2026/27")
-          if not season:
-              raise SystemExit("OpenFootballBase manifest has no 2026/27 season")
-          entries = [
-              season["files"]["squad"],
-              manifest["tables"]["club"],
-          ]
-          if "birth" in manifest.get("tables", {}):
-              entries.append(manifest["tables"]["birth"])
-          for entry in entries:
-              relative = entry["path"]
-              target = root / relative
-              target.parent.mkdir(parents=True, exist_ok=True)
-              url = base + relative
-              print("Downloading", url)
-              urllib.request.urlretrieve(url, target)
-              digest = hashlib.sha256(target.read_bytes()).hexdigest()
-              if entry.get("sha256") and digest != entry["sha256"]:
-                  raise SystemExit("SHA-256 mismatch for " + relative)
-          print("OpenFootballBase 2026/27 parquet files downloaded and verified")
-          PY
           python tools/import_verified_squads.py \
-            --source /tmp/openfootballbase \
             --database-gzip app/src/main/assets/football_data_2027.db.gz \
             --output app/src/main/assets/verified_squads_2026_27.json.gz
       - name: Set up JDK 17
