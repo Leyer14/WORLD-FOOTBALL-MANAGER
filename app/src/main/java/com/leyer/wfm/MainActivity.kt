@@ -1366,11 +1366,13 @@ fun CupScreen(cups: List<CupState>, season: Int, onPlayRound: (String) -> Unit) 
                                 Text("И ещё ${cup.teams.size / 2 - 8} пар в этом раунде", color = Muted, fontSize = 10.sp)
                             }
                             Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = { onPlayRound(cup.id) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg)
-                            ) { Text("СЫГРАТЬ СЛЕДУЮЩИЙ ЭТАП", fontWeight = FontWeight.Bold) }
+                            Row(Modifier.fillMaxWidth().background(Color(0xFF20372B), RoundedCornerShape(10.dp)).padding(11.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.EventAvailable, null, tint = Green, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Раунд будет автоматически сыгран в назначенный игровой тур.",
+                                    color = Color(0xFFD8F6C1), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            }
                         }
                         if (cup.history.isNotEmpty()) {
                             Divider(Modifier.padding(vertical = 8.dp), color = Color(0xFF2A3933))
