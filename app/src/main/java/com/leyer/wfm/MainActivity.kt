@@ -627,7 +627,8 @@ fun LeagueSimulationPicker(selected: Set<String>, onContinue: (Set<String>) -> U
             listOf("Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1").any { name.contains(it, true) }
         }.take(12).toSet().ifEmpty { leagueTeams.keys.take(5).toSet() }
     }
-    var chosen by remember(selected, recommended) { mutableStateOf(selected.ifEmpty { recommended }) }
+    val maxActiveLeagues = 20
+    var chosen by remember(selected, recommended) { mutableStateOf(selected.take(maxActiveLeagues).toSet().ifEmpty { recommended.take(maxActiveLeagues).toSet() }) }
     var query by remember { mutableStateOf("") }
     val visible = remember(leagueTeams, query) {
         leagueTeams.filterKeys { it.contains(query, true) || itTeamsCountryMatches(it, query, leagueTeams[it].orEmpty()) }
@@ -636,7 +637,7 @@ fun LeagueSimulationPicker(selected: Set<String>, onContinue: (Set<String>) -> U
         Text("WFM  /  WORLD SIMULATION", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Text("Выбери активные
 чемпионаты", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black, lineHeight = 33.sp)
-        Text("Выбранные лиги будут получать результаты каждого игрового тура. Остальной мир обновляется облегчённо в конце сезона.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Выбранные лиги будут получать результаты каждого игрового тура. Остальной мир обновляется облегчённо в конце сезона. Для стабильной работы можно выбрать до 20 активных чемпионатов.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14251D)), shape = RoundedCornerShape(14.dp)) {
             Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -654,7 +655,7 @@ fun LeagueSimulationPicker(selected: Set<String>, onContinue: (Set<String>) -> U
             placeholder = { Text("Поиск чемпионата") }, leadingIcon = { Icon(Icons.Default.Search, null) },
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { chosen = leagueTeams.keys }) { Text("ВЫБРАТЬ ВСЕ", color = Green, fontSize = 10.sp) }
+            TextButton(onClick = { chosen = leagueTeams.keys.take(maxActiveLeagues).toSet() }) { Text("ВЫБРАТЬ 20", color = Green, fontSize = 10.sp) }
             TextButton(onClick = { chosen = emptySet() }) { Text("СБРОСИТЬ", color = Muted, fontSize = 10.sp) }
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 10.dp)) {
@@ -663,12 +664,15 @@ fun LeagueSimulationPicker(selected: Set<String>, onContinue: (Set<String>) -> U
                 val isSelected = league in chosen
                 Card(colors = CardDefaults.cardColors(containerColor = if (isSelected) Color(0xFF1D3027) else Panel),
                     shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable {
-                        chosen = if (isSelected) chosen - league else chosen + league
+                        if (isSelected) chosen = chosen - league
+                        else if (chosen.size < maxActiveLeagues) chosen = chosen + league
                     }) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isSelected, onCheckedChange = { checked ->
-                            chosen = if (checked) chosen + league else chosen - league
-                        }, colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Muted))
+                            if (checked && chosen.size < maxActiveLeagues) chosen = chosen + league
+                            else if (!checked) chosen = chosen - league
+                        }, enabled = isSelected || chosen.size < maxActiveLeagues,
+                            colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Muted))
                         Column(Modifier.weight(1f)) {
                             Text(league, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                             Text("${teams.firstOrNull()?.country.orEmpty()} • ${teams.size} клубов", color = Muted, fontSize = 10.sp)
