@@ -1089,7 +1089,7 @@ fun SquadScreen(
         SectionTitle("ПЕРВАЯ КОМАНДА")
         Text("Игровой состав • ${players.size} футболистов • Стартовый XI: ${selectedIds.size}/11", color = Muted, fontSize = 12.sp)
         Text("Нажми «В основу», чтобы выбрать стартовых игроков. Травмированные и дисквалифицированные недоступны.", color = Muted, fontSize = 10.sp)
-        Text("Игроки загружены из футбольной базы; ваши трансферы и изменения состава сохраняются.", color = Muted, fontSize = 10.sp)
+        Text("АПЛ: актуальная заявка Fantasy Premier League 2026/27. Остальные чемпионаты пока используют встроенную базу.", color = Muted, fontSize = 10.sp)
         if (contractMessage.isNotBlank()) Text(contractMessage, color = Green, fontSize = 11.sp)
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
