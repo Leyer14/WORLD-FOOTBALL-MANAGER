@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,6 +114,7 @@ class MainActivity : ComponentActivity() {
 fun WfmApp() {
     val context = LocalContext.current
     var trainer by remember { mutableStateOf(loadTrainer(context)) }
+    var creatingCareer by remember { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("wfm_career", Context.MODE_PRIVATE) }
     var selectedClub by remember { mutableStateOf(resolveSavedClub(prefs.getString("club_id", null) ?: prefs.getString("club_name", null))) }
     var tab by remember { mutableStateOf("Клуб") }
@@ -236,6 +239,7 @@ fun WfmApp() {
                     Text("Подготовка базы клубов и футболистов...", color = Green, fontWeight = FontWeight.Bold)
                 }
             } else when {
+                trainer == null && !creatingCareer -> MainMenu(onNewCareer = { creatingCareer = true })
                 trainer == null -> TrainerCreator { created ->
                     saveTrainer(context, created)
                     trainer = created
@@ -516,10 +520,68 @@ fun WfmApp() {
 }
 
 @Composable
+fun MainMenu(onNewCareer: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF183B2D), Color(0xFF0D1713), Color(0xFF080D0B))))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).background(Green, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.SportsSoccer, null, tint = Bg, modifier = Modifier.size(25.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("WORLD FOOTBALL", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text("MANAGER", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                    }
+                }
+                Spacer(Modifier.height(42.dp))
+                Text("ТВОЯ ИГРА.\nТВОЯ ЭПОХА.", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black, lineHeight = 42.sp)
+                Text("Построй клуб. Создай легенду.\nНапиши историю футбола.", color = Muted, fontSize = 14.sp, lineHeight = 21.sp,
+                    modifier = Modifier.padding(top = 12.dp))
+                Spacer(Modifier.height(28.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14251D)), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("CAREER MODE", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                            Spacer(Modifier.weight(1f)); Icon(Icons.Default.AutoAwesome, null, tint = Green)
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Box(Modifier.fillMaxWidth().height(150.dp).background(
+                            Brush.verticalGradient(listOf(Color(0xFF245A3D), Color(0xFF10251B)), RoundedCornerShape(17.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.Stadium, null, tint = Color(0xFFB7F5CB), modifier = Modifier.size(54.dp))
+                                Spacer(Modifier.height(8.dp))
+                                Text("THE WORLD IS YOURS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 2.sp)
+                                Text("2027  •  GLOBAL FOOTBALL", color = Color(0xFFB7D9C4), fontSize = 9.sp, letterSpacing = 1.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Text("Начни с чистого листа", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Выбери возраст и стиль тренера, затем лигу и клуб. Твой путь начинается здесь.",
+                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 5.dp))
+                        Spacer(Modifier.height(18.dp))
+                        Button(onClick = onNewCareer, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(15.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg)) {
+                            Text("СОЗДАТЬ НОВУЮ КАРЬЕРУ", fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
+                            Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowForward, null)
+                        }
+                    }
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(top = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("WFM  •  FOOTBALL MANAGEMENT SIMULATOR", color = Muted, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                Text("BUILD YOUR LEGACY", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            }
+        }
+    }
+}
+
+@Composable
 fun TrainerCreator(onSave: (Trainer) -> Unit) {
     var first by remember { mutableStateOf("") }
     var last by remember { mutableStateOf("") }
-    var age by remember { mutableIntStateOf(38) }
+    var age by remember { mutableIntStateOf(28) }
     var nationality by remember { mutableStateOf("Германия") }
     var specialty by remember { mutableStateOf("Тактика") }
     var style by remember { mutableStateOf("Контроль мяча") }
@@ -528,11 +590,11 @@ fun TrainerCreator(onSave: (Trainer) -> Unit) {
     val specialties = listOf("Тактика", "Мотивация", "Развитие молодёжи", "Трансферы", "Физическая подготовка")
     val styles = listOf("Контроль мяча", "Высокий прессинг", "Контратаки", "Оборонительный футбол", "Прямой футбол")
     val looks = listOf("Современный", "Классический", "Молодой специалист", "Опытный ветеран")
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
+    Column(Modifier.fillMaxSize().background(Bg).padding(20.dp)) {
         Spacer(Modifier.height(18.dp))
-        Text("WORLD FOOTBALL MANAGER", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("Создай своего тренера", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
-        Text("Твоя карьера начинается с личности главного тренера.", color = Muted, fontSize = 13.sp)
+        Text("WFM  /  MANAGER PROFILE", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Text("Создай своего\nглавного тренера", color = Color.White, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
+        Text("Выбери свою идентичность и стиль управления.", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(18.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
             item {
@@ -561,9 +623,13 @@ fun TrainerCreator(onSave: (Trainer) -> Unit) {
                     singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
             }
             item {
-                Text("Возраст: $age", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Slider(value = age.toFloat(), onValueChange = { age = it.toInt() }, valueRange = 25f..75f,
-                    steps = 49, colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("ВОЗРАСТ ТРЕНЕРА", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("$age ЛЕТ", color = Green, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                }
+                Text("Начать карьеру можно уже в 18 лет.", color = Muted, fontSize = 10.sp)
+                Slider(value = age.toFloat(), onValueChange = { age = it.toInt().coerceIn(18, 75) }, valueRange = 18f..75f,
+                    steps = 56, colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green))
             }
             item { Text("ТРЕНЕРСКАЯ СПЕЦИАЛИЗАЦИЯ", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             item {
@@ -667,33 +733,88 @@ fun Header(club: Club, week: Int, trainer: Trainer) {
 @Composable
 fun ClubPicker(onSelect: (Club) -> Unit) {
     var query by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Spacer(Modifier.height(20.dp))
-        Text("WORLD FOOTBALL", color = Green, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Text("MANAGER", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
-        Text("Построй свою футбольную империю", color = Muted)
-        Spacer(Modifier.height(24.dp))
-        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Найти клуб...") }, singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, cursorColor = Green))
-        Spacer(Modifier.height(12.dp))
-        Text("ВЫБЕРИ СВОЙ КЛУБ", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(clubs.filter { it.name.contains(query, true) || it.country.contains(query, true) || it.league.contains(query, true) }, key = { it.id }) { club ->
+    var selectedLeague by remember { mutableStateOf("Все лиги") }
+    var leagueExpanded by remember { mutableStateOf(false) }
+    val leagues = remember(clubs) { listOf("Все лиги") + clubs.map { it.league }.filter { it.isNotBlank() }.distinct().sorted() }
+    val filtered = remember(query, selectedLeague, clubs) {
+        clubs.filter { c -> (selectedLeague == "Все лиги" || c.league == selectedLeague) &&
+            (query.isBlank() || c.name.contains(query, true) || c.country.contains(query, true) || c.league.contains(query, true)) }
+    }
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF183B2D), Color(0xFF101A17), Bg)))
+            .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 22.dp)) {
+            Text("WFM  /  НОВАЯ КАРЬЕРА", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Spacer(Modifier.height(12.dp))
+            Text("Выбери свою\nфутбольную лигу.", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Начни путь с любого уровня — от мировых грандов до небольших клубов.", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniInfo("ЛИГИ", (leagues.size - 1).toString()); MiniInfo("КЛУБЫ", clubs.size.toString()); MiniInfo("МИР", "2027")
+            }
+        }
+        Column(Modifier.padding(horizontal = 16.dp).weight(1f)) {
+            Spacer(Modifier.height(12.dp))
+            Text("1. ВЫБЕРИ ЛИГУ", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().clickable { onSelect(club) }) {
-                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    modifier = Modifier.fillMaxWidth().clickable { leagueExpanded = true }) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.EmojiEvents, null, tint = Green); Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(club.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("${club.country} • ${club.league}", color = Muted, fontSize = 12.sp)
+                            Text(selectedLeague, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(if (selectedLeague == "Все лиги") "Показать весь футбольный мир" else "${filtered.size} клубов в выбранной лиге", color = Muted, fontSize = 10.sp)
                         }
-                        Text("РЕЙТИНГ ${club.rating}", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                        Icon(Icons.Default.ExpandMore, null, tint = Green)
+                    }
+                }
+                DropdownMenu(expanded = leagueExpanded, onDismissRequest = { leagueExpanded = false },
+                    modifier = Modifier.heightIn(max = 360.dp).background(Panel)) {
+                    leagues.forEach { league -> DropdownMenuItem(text = { Text(league, color = if (league == selectedLeague) Green else Color.White) },
+                        onClick = { selectedLeague = league; leagueExpanded = false }) }
+                }
+            }
+            Spacer(Modifier.height(15.dp))
+            Text("2. ВЫБЕРИ КЛУБ", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+            OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                placeholder = { Text("Поиск клуба или страны") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+                singleLine = true, shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Green, unfocusedBorderColor = Color(0xFF314139),
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Green))
+            Spacer(Modifier.height(10.dp))
+            Text("${filtered.size} ДОСТУПНЫХ КЛУБОВ", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+                items(filtered, key = { it.id }) { club ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onSelect(club) }) {
+                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(44.dp).background(Color(0xFF233B30), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                                Text(club.name.split(" ").take(2).mapNotNull { it.firstOrNull() }.joinToString("").take(2).uppercase(),
+                                    color = Green, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(club.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                                Text("${club.country}  •  ${club.league}", color = Muted, fontSize = 10.sp, maxLines = 1)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(club.rating.toString(), color = Green, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                                Text("СИЛА", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+                            }
+                            Spacer(Modifier.width(5.dp)); Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MiniInfo(label: String, value: String) {
+    Column(Modifier.background(Color(0x332D7755), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Text(label, color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
 }
 
