@@ -337,6 +337,10 @@ fun WfmApp() {
                                         .putString("mentality", mentality).putString("pressing", pressing).putString("tempo", tempo)
                                         .putString("standings", LeagueEngine.serialize(standings))
                                         .putString("squad", TransferEngine.serialize(squad))
+                                        .putString("squad_" + selectedClub!!.id, TransferEngine.serialize(squad))
+                                        .putString("transfer_market_" + selectedClub!!.id, TransferEngine.serialize(transferMarket))
+                                        .putInt("transfer_budget_" + selectedClub!!.id, transferBudgetM)
+                                        .putString("club_id", selectedClub!!.id)
                                         .putString("cups_${selectedClub!!.name.hashCode()}", TournamentEngine.serialize(cups))
                                         .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
                                         .putString("season_history", seasonHistory.joinToString("||"))
@@ -390,6 +394,7 @@ fun WfmApp() {
                                         academyMessage = "${player.name} переведён в первую команду."
                                         prefs.edit()
                                             .putString("squad", TransferEngine.serialize(squad))
+                                            .putString("squad_" + selectedClub!!.id, TransferEngine.serialize(squad))
                                             .putString("academy_${selectedClub!!.name.hashCode()}", AcademyEngine.serialize(academy))
                                             .apply()
                                     } else {
