@@ -21,8 +21,23 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check duckdb
           mkdir -p /tmp/openfootballbase
+          curl --retry 3 --fail --silent --show-error --location \
+            "https://api.github.com/repos/florentfougeres/OpenFootballBase-Data/releases/tags/data-1.54.0" \
+            --output /tmp/openfootballbase/release.json
+          python - <<'PY'
+          import json
+          p = "/tmp/openfootballbase/release.json"
+          release = json.load(open(p, encoding="utf-8"))
+          assets = release.get("assets", [])
+          print("Release:", release.get("tag_name"), "assets:", [a.get("name") for a in assets])
+          matches = [a for a in assets if a.get("name", "").endswith("-data.tar.gz")]
+          if not matches:
+              raise SystemExit("No *-data.tar.gz asset in pinned OpenFootballBase release")
+          print(matches[0]["browser_download_url"])
+          open("/tmp/openfootballbase/asset-url.txt", "w").write(matches[0]["browser_download_url"])
+          PY
           curl --retry 3 --fail --location \
-            "https://github.com/florentfougeres/OpenFootballBase-Data/releases/download/data-1.54.0/openfootballbase-data.tar.gz" \
+            "$(cat /tmp/openfootballbase/asset-url.txt)" \
             --output /tmp/openfootballbase/openfootballbase-data.tar.gz
           tar -xzf /tmp/openfootballbase/openfootballbase-data.tar.gz -C /tmp/openfootballbase
           python tools/import_verified_squads.py \
