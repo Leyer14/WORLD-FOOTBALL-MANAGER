@@ -1,0 +1,61 @@
+package com.leyer.wfm
+
+import kotlin.random.Random
+
+data class MatchEvent(val minute: Int, val description: String)
+data class MatchReport(
+    val homeGoals: Int,
+    val awayGoals: Int,
+    val opponent: String,
+    val possession: Int,
+    val shots: Int,
+    val opponentShots: Int,
+    val events: List<MatchEvent>
+)
+
+object CareerEngine {
+    private val opponents = listOf(
+        "Northbridge FC", "Royal Athletic", "United Borough", "Sporting Central",
+        "Racing Metropolitan", "Olympique du Nord", "Dynamo Capital", "Real Sporting"
+    )
+
+    fun play(club: Club, formation: String, trainer: Trainer, morale: Int, week: Int): MatchReport {
+        val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L
+        val random = Random(seed)
+        val opponent = opponents[(week - 1) % opponents.size]
+        val opponentStrength = (club.rating + random.nextInt(-9, 10)).coerceIn(55, 96)
+        val tacticalBonus = when (formation) {
+            "4-3-3" -> 2
+            "4-2-3-1" -> 3
+            "3-5-2" -> 1
+            "5-3-2" -> -1
+            else -> 0
+        }
+        val coachBonus = when (trainer.specialty) {
+            "Тактика" -> 2
+            "Мотивация" -> if (morale >= 70) 2 else 0
+            "Физическая подготовка" -> 1
+            else -> 0
+        }
+        val strength = (club.rating + tacticalBonus + coachBonus + (morale - 70) / 10).coerceIn(50, 100)
+        val diff = strength - opponentStrength
+        val homeGoals = (random.nextInt(0, 3) + if (diff > 8) 1 else 0).coerceAtMost(5)
+        val awayGoals = (random.nextInt(0, 3) + if (diff < -8) 1 else 0).coerceAtMost(5)
+        val possession = (50 + diff + random.nextInt(-12, 13)).coerceIn(25, 75)
+        val shots = (7 + diff / 4 + random.nextInt(0, 8)).coerceIn(2, 24)
+        val awayShots = (7 - diff / 4 + random.nextInt(0, 8)).coerceIn(2, 24)
+        val events = mutableListOf<MatchEvent>()
+        val goalMinutes = (1..(homeGoals + awayGoals)).map { random.nextInt(4, 89) }.sorted()
+        var homeScored = 0
+        var awayScored = 0
+        goalMinutes.forEachIndexed { index, minute ->
+            val home = if (homeScored == homeGoals) false else if (awayScored == awayGoals) true else random.nextBoolean()
+            if (home) { homeScored++; events += MatchEvent(minute, "⚽ Гол $$homeScored — $${club.name}") }
+            else { awayScored++; events += MatchEvent(minute, "⚽ Гол $$awayScored — $$opponent") }
+        }
+        if (random.nextInt(100) < 24) events += MatchEvent(random.nextInt(15, 86), "🟨 Жёлтая карточка")
+        if (random.nextInt(100) < 7) events += MatchEvent(random.nextInt(20, 84), "🔴 Удаление")
+        events += MatchEvent(90, "Матч завершён • Владение $$possession% • Удары $$shots:$$awayShots")
+        return MatchReport(homeGoals, awayGoals, opponent, possession, shots, awayShots, events.sortedBy { it.minute })
+    }
+}
