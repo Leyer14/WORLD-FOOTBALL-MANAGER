@@ -15,12 +15,13 @@ object PlayerProgression {
         redCard: Boolean = false,
         selectedIds: Set<String> = emptySet(),
         highIntensity: Boolean = false,
-        injuredIds: Set<String> = emptySet()
+        injuredIds: Set<String> = emptySet(),
+        redCardPlayerId: String? = null
     ): PlayerProgressReport {
         val active = (if (selectedIds.isEmpty()) players else players.filter { it.id in selectedIds })
             .filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
         val activeIds = active.map { it.id }.toSet()
-        val redCardId = if (redCard && active.isNotEmpty()) {
+        val redCardId = redCardPlayerId ?: if (redCard && active.isNotEmpty()) {
             active[Random(week.toLong() * 31337L).nextInt(active.size)].id
         } else null
         val events = mutableListOf<String>()
