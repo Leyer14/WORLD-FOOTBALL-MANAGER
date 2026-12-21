@@ -506,34 +506,32 @@ fun WfmApp() {
                                     unselectedIconColor = Muted, unselectedTextColor = Muted)
                             )
                         }
-                        Box {
-                            NavigationBarItem(
-                                selected = tab in secondaryTabs,
-                                onClick = { moreTabsExpanded = true },
-                                icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "Ещё") },
-                                label = { Text("Ещё", fontSize = 9.sp) },
-                                colors = NavigationBarItemDefaults.colors(selectedIconColor = Green,
-                                    selectedTextColor = Green, indicatorColor = Color(0xFF2A3D2B),
-                                    unselectedIconColor = Muted, unselectedTextColor = Muted)
+                        NavigationBarItem(
+                            selected = tab in secondaryTabs,
+                            onClick = { moreTabsExpanded = true },
+                            icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "Ещё") },
+                            label = { Text("Ещё", fontSize = 9.sp) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Green,
+                                selectedTextColor = Green, indicatorColor = Color(0xFF2A3D2B),
+                                unselectedIconColor = Muted, unselectedTextColor = Muted)
+                        )
+                    }
+                    DropdownMenu(expanded = moreTabsExpanded, onDismissRequest = { moreTabsExpanded = false },
+                        modifier = Modifier.background(Panel)) {
+                        secondaryTabs.forEach { item ->
+                            DropdownMenuItem(
+                                text = { Text(item, color = if (tab == item) Green else Color.White) },
+                                leadingIcon = { Icon(when(item) {
+                                    "Академия" -> Icons.Default.School
+                                    "Кубки" -> Icons.Default.EmojiEvents
+                                    "История" -> Icons.Default.History
+                                    "Таблица" -> Icons.Default.Leaderboard
+                                    "Статистика" -> Icons.Default.BarChart
+                                    "Финансы" -> Icons.Default.AccountBalanceWallet
+                                    else -> Icons.Default.Person
+                                }, null, tint = if (tab == item) Green else Muted) },
+                                onClick = { tab = item; moreTabsExpanded = false }
                             )
-                            DropdownMenu(expanded = moreTabsExpanded, onDismissRequest = { moreTabsExpanded = false },
-                                modifier = Modifier.background(Panel)) {
-                                secondaryTabs.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(item, color = if (tab == item) Green else Color.White) },
-                                        leadingIcon = { Icon(when(item) {
-                                            "Академия" -> Icons.Default.School
-                                            "Кубки" -> Icons.Default.EmojiEvents
-                                            "История" -> Icons.Default.History
-                                            "Таблица" -> Icons.Default.Leaderboard
-                                            "Статистика" -> Icons.Default.BarChart
-                                            "Финансы" -> Icons.Default.AccountBalanceWallet
-                                            else -> Icons.Default.Person
-                                        }, null, tint = if (tab == item) Green else Muted) },
-                                        onClick = { tab = item; moreTabsExpanded = false }
-                                    )
-                                }
-                            }
                         }
                     }
                 }
