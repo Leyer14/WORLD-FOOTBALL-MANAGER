@@ -1601,53 +1601,115 @@ fun TacticsScreen(
     onPressing: (String) -> Unit,
     onTempo: (String) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        SectionTitle("ТАКТИЧЕСКАЯ СХЕМА")
-        Spacer(Modifier.height(10.dp))
-        listOf("4-3-3", "4-2-3-1", "4-4-2", "3-5-2", "5-3-2").forEach { shape ->
-            Card(colors = CardDefaults.cardColors(containerColor = if (formation == shape) Color(0xFF263B31) else Panel),
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
-                    .clickable { onFormation(shape) }) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(shape, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    if (formation == shape) Icon(Icons.Default.CheckCircle, null, tint = Green)
+    val slots = FormationEngine.slots(formation)
+    val byId = squad.associateBy { it.id }
+    val fit = FormationEngine.positionalFit(squad, assignments, formation)
+    val goalkeeper = slots.filter { it.key == "GK" }
+    val defenders = slots.filter { it.key in setOf("LB", "CB1", "CB2", "CB3", "RB") }
+    val attackers = slots.filter { it.key in setOf("LW", "RW", "ST1", "ST2") }
+    val midfield = slots.filter { it !in goalkeeper && it !in defenders && it !in attackers }
+    val rows = listOf(goalkeeper, defenders, midfield, attackers).filter { it.isNotEmpty() }
+
+    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(15.dp)) {
+        Text("WFM  /  TACTICAL LAB", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+        Text("Тактический центр", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Text("Схема, стартовый состав и стиль игры.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)), shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Text("ВЫБОР ФОРМАЦИИ", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("4-3-3", "4-2-3-1", "4-4-2").forEach { shape ->
+                        FilterChip(selected = formation == shape, onClick = { onFormation(shape) },
+                            label = { Text(shape, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF314A34), selectedLabelColor = Green))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("3-5-2", "5-3-2").forEach { shape ->
+                        FilterChip(selected = formation == shape, onClick = { onFormation(shape) },
+                            label = { Text(shape, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF314A34), selectedLabelColor = Green))
+                    }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        SectionTitle("СТАРТОВЫЕ 11 • РАССТАНОВКА")
-        Text("Назначь футболиста на каждую позицию. Травмированные и дисквалифицированные недоступны.", color = Muted, fontSize = 10.sp)
-        FormationEngine.slots(formation).forEach { slot ->
-            var expanded by remember(slot.key, formation) { mutableStateOf(false) }
-            val chosen = squad.firstOrNull { it.id == assignments[slot.key] }
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 5.dp)) {
-                Row(Modifier.fillMaxWidth().clickable { expanded = true }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(slot.label.uppercase(), color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text(chosen?.name ?: "Не назначен", color = Color.White, fontSize = 12.sp)
-                        Text(chosen?.let { "${it.position} • рейтинг ${it.rating}" } ?: "Нужен игрок", color = Muted, fontSize = 10.sp)
-                    }
-                    Icon(Icons.Default.ExpandMore, null, tint = Green)
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        squad.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 &&
-                            (it.id !in assignments.values || it.id == assignments[slot.key]) }
-                            .sortedWith(compareByDescending<CareerPlayer> { it.position in slot.accepted }.thenByDescending { it.rating })
-                            .forEach { player ->
-                                DropdownMenuItem(text = { Text("${player.name} • ${player.position} • ${player.rating}") },
-                                    onClick = { onAssignment(assignments + (slot.key to player.id)); expanded = false })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("СТАРТОВЫЕ 11")
+            Spacer(Modifier.weight(1f))
+            Text("${assignments.size}/11 • Fit ${if (fit > 0) "+$fit" else fit}",
+                color = if (fit >= 0) Green else Color(0xFFFFB28B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF163A2B)),
+            shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("ПОЛЕ • ${formation}", color = Color(0xFFCBE6D0), fontSize = 8.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 1.3.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally))
+                rows.forEachIndexed { rowIndex, row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        row.forEach { slot ->
+                            var expanded by remember(slot.key, formation) { mutableStateOf(false) }
+                            val chosen = byId[assignments[slot.key]]
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.size(42.dp).background(
+                                        if (chosen != null) Color(0xFFB7F36B) else Color(0xFF244C39),
+                                        RoundedCornerShape(50)).clickable { expanded = true },
+                                        contentAlignment = Alignment.Center) {
+                                        Text(chosen?.name?.take(1)?.uppercase() ?: "+",
+                                            color = if (chosen != null) Color(0xFF122016) else Green,
+                                            fontSize = 17.sp, fontWeight = FontWeight.Black)
+                                    }
+                                    Text(chosen?.name?.substringBefore(" ") ?: slot.label,
+                                        color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                        maxLines = 1)
+                                    Text(chosen?.rating?.toString() ?: slot.key,
+                                        color = Color(0xFFB8D1BF), fontSize = 8.sp)
+                                }
+                                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                    squad.filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 &&
+                                        (it.id !in assignments.values || it.id == assignments[slot.key]) }
+                                        .sortedWith(compareByDescending<CareerPlayer> { it.position in slot.accepted }
+                                            .thenByDescending { it.rating })
+                                        .forEach { player ->
+                                            DropdownMenuItem(
+                                                text = { Text("${player.name} • ${player.position} • ${player.rating}") },
+                                                onClick = { onAssignment(assignments + (slot.key to player.id)); expanded = false }
+                                            )
+                                        }
+                                }
                             }
+                        }
+                    }
+                    if (rowIndex < rows.lastIndex) {
+                        Divider(color = Color(0xFF47745A).copy(alpha = 0.55f), modifier = Modifier.padding(horizontal = 16.dp))
                     }
                 }
+                Text("Нажми на игрока на поле, чтобы заменить его. Недоступные футболисты не отображаются.",
+                    color = Color(0xFFCBE6D0), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
-        Text("Соответствие позиции учитывается в силе команды при симуляции матча.", color = Muted, fontSize = 10.sp,
-            modifier = Modifier.padding(top = 6.dp))
+        Spacer(Modifier.height(13.dp))
+        SectionTitle("ПЛАН НА МАТЧ")
         TacticalChoice("МЕНТАЛИТЕТ", mentality, listOf("Оборонительный", "Сбалансированная", "Атакующий"), onMentality)
         TacticalChoice("ИНТЕНСИВНОСТЬ ПРЕССИНГА", pressing, listOf("Низкий", "Средний", "Высокий"), onPressing)
         TacticalChoice("ТЕМП ИГРЫ", tempo, listOf("Медленный", "Стандартный", "Высокий"), onTempo)
-        Text("Настройки влияют на владение, количество ударов, результативность и риск пропустить контратаку. Высокий прессинг и темп повышают нагрузку на игроков.",
-            color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(10.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)), shape = RoundedCornerShape(13.dp)) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.TipsAndUpdates, null, tint = Green, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Text("Высокий прессинг и темп усиливают давление, но быстрее расходуют физическую форму. Тактика влияет на владение, удары и ожидаемую результативность.",
+                    color = Muted, fontSize = 10.sp)
+            }
+        }
     }
 }
 
