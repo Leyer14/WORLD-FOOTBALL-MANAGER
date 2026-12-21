@@ -823,7 +823,7 @@ fun MainMenu(onNewCareer: () -> Unit) {
                             Brush.verticalGradient(listOf(Color(0xFF245A3D), Color(0xFF10251B))), RoundedCornerShape(17.dp)),
                             contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Default.LocationOn, null, tint = Color(0xFFB7F5CB), modifier = Modifier.size(54.dp))
+                                Icon(Icons.Default.Stadium, null, tint = Color(0xFFB7F5CB), modifier = Modifier.size(54.dp))
                                 Spacer(Modifier.height(8.dp))
                                 Text("THE WORLD IS YOURS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 2.sp)
                                 Text("2027  •  GLOBAL FOOTBALL", color = Color(0xFFB7D9C4), fontSize = 9.sp, letterSpacing = 1.sp)
@@ -1154,8 +1154,7 @@ fun ClubHome(
                     Text("СЕЗОН $season  •  ТУР ${week.coerceAtMost(totalMatches)} / $totalMatches",
                         color = Color(0xFFD4F0C0), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text(club.name, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black,
-                        maxLines = 2)
+                    Text(club.name, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 2)
                     Text("${club.country}  •  ${club.league}", color = Color(0xFFC5D5C9), fontSize = 11.sp)
                     if (club.stadiumName.isNotBlank()) {
                         Spacer(Modifier.height(5.dp))
@@ -1178,12 +1177,10 @@ fun ClubHome(
         Spacer(Modifier.height(15.dp))
         SectionTitle("СЛЕДУЮЩИЙ МАТЧ")
         Spacer(Modifier.height(8.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp),
-            modifier = Modifier.fillMaxWidth()) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (isHome) "ДОМА" else "В ГОСТЯХ", color = Green, fontSize = 9.sp,
-                        fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                    Text(if (isHome) "ДОМА" else "В ГОСТЯХ", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
                     Spacer(Modifier.weight(1f))
                     Text("ТУР $week", color = Muted, fontSize = 9.sp)
                 }
@@ -1197,8 +1194,7 @@ fun ClubHome(
                         Text("VS", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text(opponent, color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp,
-                            maxLines = 2, textAlign = TextAlign.End)
+                        Text(opponent, color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 2, textAlign = TextAlign.End)
                         Text(if (isHome) "Гости" else "Хозяева поля", color = Muted, fontSize = 9.sp)
                     }
                 }
@@ -1229,22 +1225,18 @@ fun ClubHome(
         }
         Spacer(Modifier.height(14.dp))
         SectionTitle("ПОСЛЕДНИЙ РЕЗУЛЬТАТ")
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp),
-            modifier = Modifier.fillMaxWidth()) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth()) {
             Text(result, Modifier.padding(14.dp), color = Color.White, fontSize = 11.sp)
         }
         if (matchEvents.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             SectionTitle("ХРОНОЛОГИЯ ПОСЛЕДНЕГО МАТЧА")
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     matchEvents.take(30).forEach { event ->
                         Row(verticalAlignment = Alignment.Top) {
-                            Text(event.substringBefore(" •"), color = Green, fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp, modifier = Modifier.width(38.dp))
-                            Text(event.substringAfter(" •", event), color = Color.White, fontSize = 10.sp,
-                                modifier = Modifier.weight(1f))
+                            Text(event.substringBefore(" •"), color = Green, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(38.dp))
+                            Text(event.substringAfter(" •", event), color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -1252,14 +1244,13 @@ fun ClubHome(
         }
         Spacer(Modifier.height(13.dp))
         Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(54.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
-            shape = RoundedCornerShape(15.dp)) {
+            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg), shape = RoundedCornerShape(15.dp)) {
             Icon(Icons.Default.SportsSoccer, null)
             Spacer(Modifier.width(8.dp))
             Text("ПРОВЕСТИ СЛЕДУЮЩИЙ МАТЧ", fontWeight = FontWeight.Black, fontSize = 11.sp)
         }
-        Text("Результаты и статистика рассчитываются игровым симулятором WFM.",
-            color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
+        Text("Результаты и статистика рассчитываются игровым симулятором WFM.", color = Muted, fontSize = 9.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
     }
 }
 
@@ -1288,8 +1279,7 @@ fun SquadScreen(
         Text("Первая команда", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
         Text("Управляй составом, формой и контрактами футболистов.", color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)),
-            shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)), shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("СОСТАВ", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -1301,14 +1291,11 @@ fun SquadScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text("НЕДОСТУПНЫ", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(unavailable.toString(), color = if (unavailable > 0) Color(0xFFFFA59C) else Color.White,
-                        fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Text(unavailable.toString(), color = if (unavailable > 0) Color(0xFFFFA59C) else Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
                 }
             }
         }
-        if (contractMessage.isNotBlank()) {
-            Text(contractMessage, color = Green, fontSize = 10.sp, modifier = Modifier.padding(vertical = 7.dp))
-        }
+        if (contractMessage.isNotBlank()) Text(contractMessage, color = Green, fontSize = 10.sp, modifier = Modifier.padding(vertical = 7.dp))
         Spacer(Modifier.height(9.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("ЗАЯВКА КОМАНДЫ")
@@ -1322,25 +1309,18 @@ fun SquadScreen(
                 val isStarter = player.id in selectedIds
                 Card(colors = CardDefaults.cardColors(containerColor = if (isStarter) Color(0xFF1C2C24) else Panel),
                     shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp,
-                        if (isStarter) Color(0xFF456B42) else Color(0xFF26333E))) {
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isStarter) Color(0xFF456B42) else Color(0xFF26333E))) {
                     Column(Modifier.fillMaxWidth().padding(11.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(42.dp).background(Color(0xFF263B31), RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(42.dp).background(Color(0xFF263B31), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                                 Text(player.position, color = Green, fontWeight = FontWeight.Black, fontSize = 11.sp)
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(player.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                    maxLines = 1)
-                                Text("${player.age} лет • Контракт: ${player.contractYears} г. • €${player.wageK}к/нед.",
-                                    color = Muted, fontSize = 9.sp, maxLines = 1)
-                                if (isUnavailable) {
-                                    Text(if (player.injuryWeeks > 0) "Травма: ещё ${player.injuryWeeks} тур." else
-                                        "Дисквалификация: ${player.suspensionWeeks} матч.",
-                                        color = Color(0xFFFFA59C), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                }
+                                Text(player.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text("${player.age} лет • Контракт: ${player.contractYears} г. • €${player.wageK}к/нед.", color = Muted, fontSize = 9.sp, maxLines = 1)
+                                if (isUnavailable) Text(if (player.injuryWeeks > 0) "Травма: ещё ${player.injuryWeeks} тур." else "Дисквалификация: ${player.suspensionWeeks} матч.",
+                                    color = Color(0xFFFFA59C), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(player.rating.toString(), color = Green, fontSize = 20.sp, fontWeight = FontWeight.Black)
@@ -1351,12 +1331,9 @@ fun SquadScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("ФОРМА", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.width(8.dp))
-                            LinearProgressIndicator(
-                                progress = { (player.fitness / 100f).coerceIn(0f, 1f) },
+                            LinearProgressIndicator(progress = { (player.fitness / 100f).coerceIn(0f, 1f) },
                                 modifier = Modifier.weight(1f).height(5.dp),
-                                color = if (player.fitness < 60) Color(0xFFFFA59C) else Green,
-                                trackColor = Color(0xFF34413B)
-                            )
+                                color = if (player.fitness < 60) Color(0xFFFFA59C) else Green, trackColor = Color(0xFF34413B))
                             Spacer(Modifier.width(7.dp))
                             Text("${player.fitness}%", color = Color.White, fontSize = 9.sp)
                         }
@@ -1365,23 +1342,18 @@ fun SquadScreen(
                             Spacer(Modifier.weight(1f))
                             if (player.contractYears <= 2 && player.contractYears >= 0) {
                                 TextButton(onClick = {
-                                    contractMessage = if (onRenew(player))
-                                        "${player.name}: контракт продлён на 3 года."
+                                    contractMessage = if (onRenew(player)) "${player.name}: контракт продлён на 3 года."
                                     else "Недостаточно места в зарплатном бюджете."
                                 }) { Text("ПРОДЛИТЬ", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                             }
-                            Button(
-                                onClick = { onToggleStarting(player) },
+                            Button(onClick = { onToggleStarting(player) },
                                 enabled = !isUnavailable && (isStarter || selectedIds.size < 11),
-                                shape = RoundedCornerShape(9.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(9.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isStarter) Color(0xFF334B35) else Green,
                                     contentColor = if (isStarter) Green else Bg,
-                                    disabledContainerColor = Color(0xFF303A36),
-                                    disabledContentColor = Muted
-                                )
-                            ) {
+                                    disabledContainerColor = Color(0xFF303A36), disabledContentColor = Muted
+                                )) {
                                 Text(if (isStarter) "В ОСНОВЕ ✓" else "В ОСНОВУ", fontSize = 9.sp, fontWeight = FontWeight.Black)
                             }
                         }
@@ -1389,8 +1361,229 @@ fun SquadScreen(
                 }
             }
         }
-        Text("Состав и развитие игроков сохраняются автоматически после игровых действий.",
-            color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 7.dp))
+        Text("Состав и развитие игроков сохраняются автоматически после игровых действий.", color = Muted,
+            fontSize = 9.sp, modifier = Modifier.padding(top = 7.dp))
+    }
+}
+
+@Composable
+fun HistoryScreen(history: List<String>, currentSeason: Int, clubName: String) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("ИСТОРИЯ КАРЬЕРЫ")
+        Text("$clubName • Текущий сезон $currentSeason", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        if (history.isEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                Text("Первый сезон ещё продолжается. Итоги и достижения будут появляться здесь после завершения каждого чемпионата.",
+                    color = Muted, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(history.asReversed()) { entry ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.EmojiEvents, null, tint = Green)
+                            Spacer(Modifier.width(10.dp))
+                            Text(entry, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Text("Сохраняются последние 30 завершённых сезонов этой карьеры.", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+fun CalendarScreen(club: Club, week: Int, season: Int, seasonRounds: Int, cups: List<CupState>) {
+    val currentRound = week.coerceIn(1, seasonRounds.coerceAtLeast(1))
+    val day = SeasonCalendarEngine.matchday(club, currentRound, seasonRounds, cups)
+    val userFixture = day.fixtures.firstOrNull { it.home == club.name || it.away == club.name }
+    Column(Modifier.fillMaxSize().background(Bg).padding(16.dp)) {
+        Text("WFM  /  SEASON PLANNER", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+        Text("Календарь сезона", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Text("Сезон $season • Тур $currentRound из $seasonRounds", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)),
+            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("СЛЕДУЮЩИЙ МАТЧ", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                if (userFixture != null) {
+                    Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(userFixture.home, color = if (userFixture.home == club.name) Green else Color.White,
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text("Хозяева", color = Muted, fontSize = 9.sp)
+                        }
+                        Text("VS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text(userFixture.away, color = if (userFixture.away == club.name) Green else Color.White,
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text("Гости", color = Muted, fontSize = 9.sp)
+                        }
+                    }
+                } else {
+                    Text("Матчей не найдено для этого тура", color = Muted, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Все матчи тура • ${day.fixtures.size}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        SectionTitle("МАТЧИ ЧЕМПИОНАТА")
+        Spacer(Modifier.height(7.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(day.fixtures) { fixture ->
+                val isUser = fixture.home == club.name || fixture.away == club.name
+                Card(colors = CardDefaults.cardColors(containerColor = if (isUser) Color(0xFF20372B) else Panel),
+                    shape = RoundedCornerShape(11.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(fixture.home, color = if (fixture.home == club.name) Green else Color.White,
+                            fontSize = 10.sp, fontWeight = if (isUser) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.weight(1f), maxLines = 2)
+                        Text("—", color = Muted, fontSize = 11.sp)
+                        Text(fixture.away, color = if (fixture.away == club.name) Green else Color.White,
+                            fontSize = 10.sp, fontWeight = if (isUser) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.weight(1f), maxLines = 2, textAlign = TextAlign.End)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionTitle("КУБКОВЫЙ КАЛЕНДАРЬ")
+        cups.forEach { cup ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(cup.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(SeasonCalendarEngine.nextCupRoundLabel(cup), color = Muted, fontSize = 9.sp)
+                }
+                Text(if (cup.champion.isNotBlank()) "ЗАВЕРШЁН" else "ТУР ${cup.round}", color = Green,
+                    fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Text("Кубковые раунды автоматически продвигаются по календарю карьеры. Результаты симулируются игровым движком.",
+            color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+fun CupScreen(cups: List<CupState>, season: Int, onPlayRound: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("КУБКИ И МЕЖДУНАРОДНЫЕ ТУРНИРЫ")
+        Text("Сезон $season • Турниры с олимпийской системой", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(cups, key = { it.id }) { cup ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(cup.name, color = Green, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        if (cup.champion.isNotBlank()) {
+                            Text("ПОБЕДИТЕЛЬ: ${cup.champion}", color = Green, fontWeight = FontWeight.Bold)
+                        } else {
+                            val stage = when (cup.teams.size) {
+                                in 33..64 -> "1/32 финала"
+                                in 17..32 -> "1/16 финала"
+                                in 9..16 -> "1/8 финала"
+                                in 5..8 -> "1/4 финала"
+                                in 3..4 -> "1/2 финала"
+                                else -> "Финал"
+                            }
+                            Text("$stage • Осталось команд: ${cup.teams.size}", color = Muted, fontSize = 11.sp)
+                            Text("Следующие пары:", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            cup.teams.chunked(2).take(8).forEach { pair ->
+                                if (pair.size == 2) Text("${pair[0]} — ${pair[1]}", color = Muted, fontSize = 11.sp)
+                            }
+                            if (cup.teams.size > 16) {
+                                Text("И ещё ${cup.teams.size / 2 - 8} пар в этом раунде", color = Muted, fontSize = 10.sp)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth().background(Color(0xFF20372B), RoundedCornerShape(10.dp)).padding(11.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.EventAvailable, null, tint = Green, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Раунд будет автоматически сыгран в назначенный игровой тур.",
+                                    color = Color(0xFFD8F6C1), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            }
+                        }
+                        if (cup.history.isNotEmpty()) {
+                            Divider(Modifier.padding(vertical = 8.dp), color = Color(0xFF2A3933))
+                            Text("ИСТОРИЯ ТУРНИРА", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            cup.history.takeLast(3).reversed().forEach { result ->
+                                Text(result, color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Сетка и результаты — игровая симуляция, а не официальный календарь или результаты реальных соревнований.", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+fun AcademyScreen(
+    players: List<AcademyPlayer>,
+    firstTeamSize: Int,
+    message: String,
+    onTrain: (AcademyPlayer) -> Unit,
+    onPromote: (AcademyPlayer) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        SectionTitle("МОЛОДЁЖНАЯ АКАДЕМИЯ")
+        Text("Юношеский состав • ${players.size} игроков", color = Muted, fontSize = 12.sp)
+        Text("Реальные игроки 15–18 лет из встроенной базы клубных заявок. Потенциал — игровая оценка WFM.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("Игроков академии", players.size.toString(), Modifier.weight(1f))
+            StatCard("Первая команда", "$firstTeamSize/30", Modifier.weight(1f))
+        }
+        if (message.isNotBlank()) {
+            Text(message, color = Green, fontSize = 11.sp, modifier = Modifier.padding(vertical = 7.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(players, key = { it.id }) { player ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(38.dp).background(Color(0xFF263B31), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                Text(player.position, color = Green, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(player.name, fontWeight = FontWeight.SemiBold)
+                                Text("${player.age} лет • Оценочный потенциал ${player.potential}", color = Muted, fontSize = 10.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(player.rating.toString(), color = Green, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Рейтинг", color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { (player.trainingPoints / 3f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(5.dp),
+                            color = Green, trackColor = Color(0xFF2A3933)
+                        )
+                        Text("Прогресс тренировки: ${player.trainingPoints}/3", color = Muted, fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { onTrain(player) }, modifier = Modifier.weight(1f)) {
+                                Text("ТРЕНИРОВАТЬ", color = Green, fontSize = 10.sp)
+                            }
+                            Button(
+                                onClick = { onPromote(player) },
+                                enabled = firstTeamSize < 30,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg)
+                            ) {
+                                Text("В ОСНОВУ", fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
