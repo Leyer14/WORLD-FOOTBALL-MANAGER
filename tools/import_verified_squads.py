@@ -122,9 +122,8 @@ def main():
             iso_clubs.setdefault(iso, []).append(c)
 
         con = duckdb.connect()
+        # Only the current-season file is imported; never mix historical squads.
         squad_glob = str(squad_files[0].parent / "2026-27*.parquet")
-        # Use the actual path glob so the import follows the pinned release's fingerprinted file.
-        squad_glob = str(squad_files[0].parent / "*.parquet")
         clubs_glob = str(club_files[0].parent / "*.parquet")
         con.execute(f"CREATE VIEW squads AS SELECT * FROM read_parquet('{squad_glob}', union_by_name=true)")
         con.execute(f"CREATE VIEW source_clubs AS SELECT * FROM read_parquet('{clubs_glob}', union_by_name=true)")
