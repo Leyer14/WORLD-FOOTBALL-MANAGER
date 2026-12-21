@@ -14,15 +14,12 @@ data class MatchReport(
 )
 
 object CareerEngine {
-    private val opponents = listOf(
-        "Northbridge FC", "Royal Athletic", "United Borough", "Sporting Central",
-        "Racing Metropolitan", "Olympique du Nord", "Dynamo Capital", "Real Sporting"
-    )
+
 
     fun play(club: Club, formation: String, trainer: Trainer, morale: Int, week: Int): MatchReport {
         val seed = (club.name.hashCode().toLong() shl 32) xor week.toLong() * 7919L
         val random = Random(seed)
-        val opponent = opponents[(week - 1) % opponents.size]
+        val opponent = LeagueEngine.opponentFor(club, week)
         val opponentStrength = (club.rating + random.nextInt(-9, 10)).coerceIn(55, 96)
         val tacticalBonus = when (formation) {
             "4-3-3" -> 2
