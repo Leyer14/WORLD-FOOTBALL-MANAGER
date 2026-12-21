@@ -196,7 +196,10 @@ fun WfmApp() {
                                 trainer!!.firstName + " " + trainer!!.lastName,
                                 onPlay = {
                                     val report = CareerEngine.play(selectedClub!!, formation, trainer!!, morale, week, squad, season, startingEleven, mentality, pressing, tempo, slotAssignments)
-                                    lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" }
+                                    lastMatchEvents = report.events.sortedBy { it.minute }.map { event -> "${event.minute}' • ${event.description}" } +
+                                        listOf("ОЦЕНКИ ИГРОКОВ") + report.playerStats.map { stat ->
+                                            "${stat.rating} • ${stat.name} (${stat.position}) • Г: ${stat.goals} • П: ${stat.assists} • У: ${stat.shots}"
+                                        }
                                     val progression = PlayerProgression.afterMatch(
                                         squad, week, trainer!!,
                                         redCard = report.events.any { it.description.contains("🔴") },
