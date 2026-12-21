@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [ "main", "ligafoot-2027-database-import" ]
+    branches: [ "main", "football-data-2027-integration" ]
   workflow_dispatch:
 
 permissions:
