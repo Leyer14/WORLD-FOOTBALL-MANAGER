@@ -14,7 +14,8 @@ object PlayerProgression {
         trainer: Trainer,
         redCard: Boolean = false,
         selectedIds: Set<String> = emptySet(),
-        highIntensity: Boolean = false
+        highIntensity: Boolean = false,
+        injuredIds: Set<String> = emptySet()
     ): PlayerProgressReport {
         val active = (if (selectedIds.isEmpty()) players else players.filter { it.id in selectedIds })
             .filter { it.injuryWeeks == 0 && it.suspensionWeeks == 0 }.take(11)
@@ -46,12 +47,12 @@ object PlayerProgression {
                     else (player.fitness + 5).coerceAtMost(100)
                 val random = Random(player.id.hashCode().toLong() xor week.toLong() * 65537L)
                 val injuryChance = (if (fitness < 60) 8 else 3) + if (highIntensity && isActive) 2 else 0
-                val injury = isActive && random.nextInt(100) < injuryChance
+                val injury = player.id in injuredIds || (isActive && random.nextInt(100) < injuryChance)
                 val developmentInterval = if (trainer.specialty == "Развитие молодёжи") 7 else 10
                 val development = player.age <= 22 && week % developmentInterval == 0
                 val newRating = (player.rating + if (development) 1 else 0).coerceAtMost(95)
                 if (injury) {
-                    val weeks = random.nextInt(1, 5)
+                    val weeks = if (player.id in injuredIds) random.nextInt(2, 7) else random.nextInt(1, 5)
                     events += "Травма: ${player.name} пропустит ${weeks} тур."
                     player.copy(fitness = fitness, injuryWeeks = weeks, rating = newRating,
                         experience = player.experience + if (isActive) 1 else 0)
