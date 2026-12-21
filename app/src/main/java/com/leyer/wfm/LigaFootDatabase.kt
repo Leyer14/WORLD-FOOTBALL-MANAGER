@@ -72,7 +72,11 @@ object LigaFootDatabase {
                 val divisionId = cursor.getString(6).orEmpty()
                 val rawDivision = cursor.getString(7).orEmpty()
                 val division = divisionLabel(countryKey, divisionId, rawDivision)
-                val league = country + " • " + if (divisionId.isBlank()) "Без дивизиона" else division
+                val teamOrdinal = cursor.getInt(15)
+                val teamCount = cursor.getInt(16)
+                val groupSize = if (teamCount in 41..60) 24 else 20
+                val groupLabel = if (teamCount > 40) " • Группа " + (teamOrdinal / groupSize + 1) else ""
+                val league = country + " • " + if (divisionId.isBlank()) "Без дивизиона" else division + groupLabel
                 val level = cursor.getInt(8)
                 val reputation = cursor.getInt(9)
                 val rating = cursor.getInt(10).coerceIn(40, 96)
@@ -151,12 +155,12 @@ object LigaFootDatabase {
                 FROM countries GROUP BY country_code
             ) n ON n.country_code = p.nationality
             WHERE (? = '' OR p.name LIKE ? OR COALESCE(c.name, '') LIKE ?
-                   OR p.nationality LIKE ? OR p.position LIKE ?)
+                   OR p.nationality LIKE ? OR p.position LIKE ? OR COALESCE(n.name_ru, '') LIKE ?)
             ORDER BY p.rating DESC, p.name
             LIMIT ?
         """.trimIndent()
         val result = ArrayList<ScoutPlayer>(limit.coerceIn(1, 1000))
-        val args = arrayOf(term, pattern, pattern, pattern, pattern, limit.coerceIn(1, 1000).toString())
+        val args = arrayOf(term, pattern, pattern, pattern, pattern, pattern, limit.coerceIn(1, 1000).toString())
         db.rawQuery(sql, args).use { cursor ->
             while (cursor.moveToNext()) {
                 val birthDate = cursor.getString(3).orEmpty()
