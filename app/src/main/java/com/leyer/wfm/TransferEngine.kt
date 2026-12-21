@@ -1,0 +1,91 @@
+package com.leyer.wfm
+
+import kotlin.random.Random
+
+data class CareerPlayer(
+    val id: String,
+    val name: String,
+    val position: String,
+    val age: Int,
+    val rating: Int,
+    val valueM: Int,
+    val wageK: Int,
+    val contractYears: Int
+)
+
+object TransferEngine {
+    private val firstNames = listOf(
+        "Александр","Даниэль","Марк","Леон","Маттео","Лукас","Эмиль","Никита","Томас","Милан",
+        "Оскар","Рафаэль","Адриан","Илья","Давид","Феликс","Антон","Матеуш","Ян","Себастьян",
+        "Артём","Кевин","Тео","Роман","Габриэль","Эрик","Максим","Лиам","Ноа","Тим"
+    )
+    private val lastNames = listOf(
+        "Волков","Морено","Шмидт","Коста","Попов","Бергер","Силва","Ковач","Ромеро","Новак",
+        "Фишер","Мартинес","Петров","Линдстрём","Росси","Мюллер","Ким","Дуарте","Иванов","Беккер",
+        "Гарсия","Морозов","Фернандес","Вебер","Сантос","Браун","Перейра","Лопес","Краузе","Орлов"
+    )
+    private val positions = listOf("ВР","ПЗ","ЦЗ","ЦЗ","ЛЗ","ОП","ЦП","ЦП","АП","ПВ","НП","ЛВ","ВР","ЦЗ","ЦП","НП","ПЗ","ЛВ")
+
+    fun initialSquad(club: Club): List<CareerPlayer> {
+        val random = Random(club.name.hashCode())
+        return (0 until 18).map { index ->
+            val age = random.nextInt(19, 34)
+            val rating = (club.rating - 7 + random.nextInt(0, 15)).coerceIn(48, 90)
+            val name = "${firstNames[(index + random.nextInt(firstNames.size)) % firstNames.size]} ${lastNames[(index * 7 + random.nextInt(lastNames.size)) % lastNames.size]}"
+            CareerPlayer(
+                id = "s_${club.name.hashCode()}_$index",
+                name = name,
+                position = positions[index % positions.size],
+                age = age,
+                rating = rating,
+                valueM = valueFor(rating, age),
+                wageK = (rating * 2 + random.nextInt(4, 20)).coerceAtLeast(8),
+                contractYears = random.nextInt(1, 5)
+            )
+        }
+    }
+
+    fun initialMarket(): List<CareerPlayer> {
+        val random = Random(20261221)
+        return (0 until 36).map { index ->
+            val age = random.nextInt(17, 33)
+            val rating = random.nextInt(55, 84)
+            val name = "${firstNames[(index * 3 + 4) % firstNames.size]} ${lastNames[(index * 11 + 2) % lastNames.size]}"
+            CareerPlayer(
+                id = "m_$index",
+                name = name,
+                position = positions[(index * 5) % positions.size],
+                age = age,
+                rating = rating,
+                valueM = valueFor(rating, age),
+                wageK = (rating * 2 + random.nextInt(2, 14)).coerceAtLeast(8),
+                contractYears = 0
+            )
+        }.distinctBy { it.name }
+    }
+
+    fun valueFor(rating: Int, age: Int): Int {
+        val ageFactor = when {
+            age <= 21 -> 1.45
+            age <= 25 -> 1.25
+            age <= 29 -> 1.0
+            age <= 32 -> 0.72
+            else -> 0.48
+        }
+        return ((rating * rating * ageFactor) / 650.0).toInt().coerceAtLeast(1)
+    }
+
+    fun serialize(players: List<CareerPlayer>): String = players.joinToString(";") { p ->
+        listOf(p.id,p.name,p.position,p.age,p.rating,p.valueM,p.wageK,p.contractYears).joinToString("~")
+    }
+
+    fun deserialize(value: String?): List<CareerPlayer> {
+        if (value.isNullOrBlank()) return emptyList()
+        return value.split(";").mapNotNull { item ->
+            val p = item.split("~")
+            if (p.size != 8) null else runCatching {
+                CareerPlayer(p[0],p[1],p[2],p[3].toInt(),p[4].toInt(),p[5].toInt(),p[6].toInt(),p[7].toInt())
+            }.getOrNull()
+        }
+    }
+}
