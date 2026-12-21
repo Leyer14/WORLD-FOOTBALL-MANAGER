@@ -10,7 +10,10 @@ data class CareerPlayer(
     val rating: Int,
     val valueM: Int,
     val wageK: Int,
-    val contractYears: Int
+    val contractYears: Int,
+    val fitness: Int = 100,
+    val injuryWeeks: Int = 0,
+    val experience: Int = 0
 )
 
 object TransferEngine {
@@ -76,15 +79,20 @@ object TransferEngine {
     }
 
     fun serialize(players: List<CareerPlayer>): String = players.joinToString(";") { p ->
-        listOf(p.id,p.name,p.position,p.age,p.rating,p.valueM,p.wageK,p.contractYears).joinToString("~")
+        listOf(p.id,p.name,p.position,p.age,p.rating,p.valueM,p.wageK,p.contractYears,p.fitness,p.injuryWeeks,p.experience).joinToString("~")
     }
 
     fun deserialize(value: String?): List<CareerPlayer> {
         if (value.isNullOrBlank()) return emptyList()
         return value.split(";").mapNotNull { item ->
             val p = item.split("~")
-            if (p.size != 8) null else runCatching {
-                CareerPlayer(p[0],p[1],p[2],p[3].toInt(),p[4].toInt(),p[5].toInt(),p[6].toInt(),p[7].toInt())
+            if (p.size != 8 && p.size != 11) null else runCatching {
+                CareerPlayer(
+                    p[0],p[1],p[2],p[3].toInt(),p[4].toInt(),p[5].toInt(),p[6].toInt(),p[7].toInt(),
+                    if (p.size == 11) p[8].toInt() else 100,
+                    if (p.size == 11) p[9].toInt() else 0,
+                    if (p.size == 11) p[10].toInt() else 0
+                )
             }.getOrNull()
         }
     }
