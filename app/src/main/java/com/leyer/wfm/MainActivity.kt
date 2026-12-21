@@ -447,8 +447,16 @@ fun WfmApp() {
                                     val reputationChange = when { a > b -> 2; a == b -> 0; else -> -2 }
                                     trainer = trainer!!.copy(reputation = (trainer!!.reputation + reputationChange).coerceIn(0, 100))
                                     saveTrainer(context, trainer!!)
-                                    week++
                                     val seasonRounds = (clubs.count { it.league == selectedClub!!.league } - 1).coerceAtLeast(1) * 2
+                                    val playedRound = week
+                                    val dueCups = cups.filter { SeasonCalendarEngine.cupRoundDue(it, playedRound, seasonRounds) }
+                                    if (dueCups.isNotEmpty()) {
+                                        cups = cups.map { cup ->
+                                            if (dueCups.any { it.id == cup.id }) TournamentEngine.playRound(cup, season) else cup
+                                        }
+                                        lastResult += " • Кубковые раунды обновлены: " + dueCups.joinToString(", ") { it.name }
+                                    }
+                                    week++
                                     if (week > seasonRounds) {
                                         val completedSeason = season
                                         val seasonPoints = points
@@ -603,6 +611,8 @@ fun WfmApp() {
                                     prefs.edit().putString("scout_watchlist", watchlist.joinToString(";")).apply()
                                 }
                             )
+                            "Календарь" -> CalendarScreen(selectedClub!!, week, season,
+                                (clubs.count { it.league == selectedClub!!.league } - 1).coerceAtLeast(1) * 2, cups)
                             "Таблица" -> LeagueScreen(selectedClub!!, standings, week)
                             "Тактика" -> TacticsScreen(
                                 formation = formation,
@@ -653,7 +663,7 @@ fun WfmApp() {
                         }
                     }
                     val primaryTabs = listOf("Клуб", "Состав", "Тактика", "Трансферы")
-                    val secondaryTabs = listOf("Академия", "Кубки", "История", "Таблица", "Статистика", "Финансы", "Управление", "Тренер")
+                    val secondaryTabs = listOf("Календарь", "Академия", "Кубки", "История", "Таблица", "Статистика", "Финансы", "Управление", "Тренер")
                     NavigationBar(containerColor = Panel, contentColor = Green) {
                         primaryTabs.forEach { item ->
                             NavigationBarItem(
@@ -1249,6 +1259,79 @@ fun HistoryScreen(history: List<String>, currentSeason: Int, clubName: String) {
             }
         }
         Text("Сохраняются последние 30 завершённых сезонов этой карьеры.", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+fun CalendarScreen(club: Club, week: Int, season: Int, seasonRounds: Int, cups: List<CupState>) {
+    val currentRound = week.coerceIn(1, seasonRounds.coerceAtLeast(1))
+    val day = SeasonCalendarEngine.matchday(club, currentRound, seasonRounds, cups)
+    val userFixture = day.fixtures.firstOrNull { it.home == club.name || it.away == club.name }
+    Column(Modifier.fillMaxSize().background(Bg).padding(16.dp)) {
+        Text("WFM  /  SEASON PLANNER", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+        Text("Календарь сезона", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Text("Сезон $season • Тур $currentRound из $seasonRounds", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17251F)),
+            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("СЛЕДУЮЩИЙ МАТЧ", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                if (userFixture != null) {
+                    Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(userFixture.home, color = if (userFixture.home == club.name) Green else Color.White,
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text("Хозяева", color = Muted, fontSize = 9.sp)
+                        }
+                        Text("VS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text(userFixture.away, color = if (userFixture.away == club.name) Green else Color.White,
+                                fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text("Гости", color = Muted, fontSize = 9.sp)
+                        }
+                    }
+                } else {
+                    Text("Матчей не найдено для этого тура", color = Muted, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Все матчи тура • ${day.fixtures.size}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        SectionTitle("МАТЧИ ЧЕМПИОНАТА")
+        Spacer(Modifier.height(7.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(day.fixtures) { fixture ->
+                val isUser = fixture.home == club.name || fixture.away == club.name
+                Card(colors = CardDefaults.cardColors(containerColor = if (isUser) Color(0xFF20372B) else Panel),
+                    shape = RoundedCornerShape(11.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(fixture.home, color = if (fixture.home == club.name) Green else Color.White,
+                            fontSize = 10.sp, fontWeight = if (isUser) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.weight(1f), maxLines = 2)
+                        Text("—", color = Muted, fontSize = 11.sp)
+                        Text(fixture.away, color = if (fixture.away == club.name) Green else Color.White,
+                            fontSize = 10.sp, fontWeight = if (isUser) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.weight(1f), maxLines = 2, textAlign = TextAlign.End)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionTitle("КУБКОВЫЙ КАЛЕНДАРЬ")
+        cups.forEach { cup ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(cup.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(SeasonCalendarEngine.nextCupRoundLabel(cup), color = Muted, fontSize = 9.sp)
+                }
+                Text(if (cup.champion.isNotBlank()) "ЗАВЕРШЁН" else "ТУР ${cup.round}", color = Green,
+                    fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Text("Кубковые раунды автоматически продвигаются по календарю карьеры. Результаты симулируются игровым движком.",
+            color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
