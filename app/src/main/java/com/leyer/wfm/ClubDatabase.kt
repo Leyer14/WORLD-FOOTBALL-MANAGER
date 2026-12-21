@@ -2,7 +2,7 @@ package com.leyer.wfm
 
 /** Club participants extracted from OpenFootball 2026/27 (Brazil 2026) public-domain fixture datasets. */
 object ClubDatabase {
-    val clubs: List<Club> = listOf(
+    private val fallbackClubs: List<Club> = listOf(
         Club("AFC Bournemouth", "Англия", "Premier League", 70, 25),
         Club("Arsenal FC", "Англия", "Premier League", 70, 25),
         Club("Aston Villa FC", "Англия", "Premier League", 70, 25),
@@ -145,4 +145,12 @@ object ClubDatabase {
         Club("Шахтёр Донецк", "Украина", "УПЛ", 70, 25),
         Club("Динамо Киев", "Украина", "УПЛ", 70, 25),
     )
+
+    @Volatile
+    var clubs: List<Club> = fallbackClubs
+        private set
+
+    fun install(imported: List<Club>) {
+        if (imported.isNotEmpty()) clubs = imported
+    }
 }
