@@ -152,11 +152,11 @@ object FootballDataRepository {
         // Several clubs have fewer roster rows than their actual player records in the database.
         val sql = """
             WITH squad_ids AS (
-                SELECT player_id, ordinal AS sort_order, 0 AS source_order
+                SELECT player_id, ordinal AS sort_order, 0 AS source_order, club_id AS source_club_id
                 FROM club_roster
                 WHERE club_id = ?
                 UNION ALL
-                SELECT p.id, 100000 - COALESCE(p.rating, 0) AS sort_order, 1 AS source_order
+                SELECT p.id, 100000 - COALESCE(p.rating, 0) AS sort_order, 1 AS source_order, p.team_id AS source_club_id
                 FROM players p
                 WHERE p.team_id = ?
                   AND NOT EXISTS (
@@ -164,11 +164,11 @@ object FootballDataRepository {
                       WHERE r.club_id = ? AND r.player_id = p.id
                   )
             )
-            SELECT p.id, p.name, p.position, p.age, p.rating, p.team_id,
+            SELECT p.id, p.name, p.position, p.age, p.rating, s.source_club_id,
                    COALESCE(c.name, ''), p.nationality, p.photo_url, p.birth_date, p.foot, p.height_cm
             FROM squad_ids s
             INNER JOIN players p ON p.id = s.player_id
-            LEFT JOIN clubs c ON c.id = p.team_id
+            LEFT JOIN clubs c ON c.id = s.source_club_id
             WHERE p.age > 18 OR p.age <= 0
             ORDER BY s.source_order, s.sort_order, p.rating DESC, p.name
             LIMIT 55
@@ -184,11 +184,11 @@ object FootballDataRepository {
         val db = open(context) ?: return emptyList()
         val sql = """
             WITH youth_ids AS (
-                SELECT player_id, ordinal AS sort_order, 0 AS source_order
+                SELECT player_id, ordinal AS sort_order, 0 AS source_order, club_id AS source_club_id
                 FROM club_roster
                 WHERE club_id = ?
                 UNION ALL
-                SELECT p.id, 100000 - COALESCE(p.rating, 0) AS sort_order, 1 AS source_order
+                SELECT p.id, 100000 - COALESCE(p.rating, 0) AS sort_order, 1 AS source_order, p.team_id AS source_club_id
                 FROM players p
                 WHERE p.team_id = ? AND p.age BETWEEN 15 AND 18
                   AND NOT EXISTS (
@@ -196,11 +196,11 @@ object FootballDataRepository {
                       WHERE r.club_id = ? AND r.player_id = p.id
                   )
             )
-            SELECT p.id, p.name, p.position, p.age, p.rating, p.team_id,
+            SELECT p.id, p.name, p.position, p.age, p.rating, y.source_club_id,
                    COALESCE(c.name, ''), p.nationality, p.photo_url, p.birth_date, p.foot, p.height_cm
             FROM youth_ids y
             INNER JOIN players p ON p.id = y.player_id
-            LEFT JOIN clubs c ON c.id = p.team_id
+            LEFT JOIN clubs c ON c.id = y.source_club_id
             WHERE p.age BETWEEN 15 AND 18
             ORDER BY y.source_order, y.sort_order, p.rating DESC, p.name
             LIMIT ?
